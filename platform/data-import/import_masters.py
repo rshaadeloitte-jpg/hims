@@ -2439,7 +2439,8 @@ def process_lgd_hierarchy_state(
             "ward_category": "ULB",
             "code": r["ward_code"],
             "ward_number": r.get("ward_number", ""),
-            "name": r["ward_name"],
+            # LGD leaves a few ULB ward names blank; name them like their siblings
+            "name": r["ward_name"].strip() or f"Ward No. {r.get('ward_number', '').strip()}",
             "name_local": "",
         })
 
