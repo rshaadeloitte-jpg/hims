@@ -20,6 +20,15 @@ export interface NavSection {
  */
 export const NAV_SECTIONS: NavSection[] = [
   {
+    id: "platform",
+    title: "Platform",
+    icon: "settings",
+    roles: ["superadmin"],
+    items: [
+      { to: "/platform", label: "Hospitals" },
+    ],
+  },
+  {
     id: "overview",
     title: "Overview",
     icon: "grid",
@@ -124,15 +133,6 @@ export const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
-    id: "platform",
-    title: "Platform",
-    icon: "settings",
-    roles: ["superadmin"],
-    items: [
-      { to: "/platform", label: "Hospitals" },
-    ],
-  },
-  {
     id: "admin",
     title: "Masters & Admin",
     icon: "settings",
@@ -144,7 +144,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { to: "/reports/executions", label: "Report Runs" },
       { to: "/commons/config", label: "App Config" },
       { to: "/commons/audit", label: "Audit Trail" },
-      { to: "/commons/hospital", label: "Hospital Onboarding", roles: ["admin", "superadmin"] },
+      { to: "/onboarding", label: "Hospital Onboarding", roles: ["admin", "superadmin"] },
       { to: "/auth/admin", label: "User Admin", roles: ["admin", "superadmin"] },
     ],
   },

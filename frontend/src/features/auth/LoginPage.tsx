@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
@@ -15,7 +15,7 @@ import {
 import { DeloitteLogo } from '../../components/DeloitteIcon';
 import { FormField, TextInput } from '../../components/ui/form';
 import { useLogin, useGenerateOtp, useVerifyOtp } from './queries';
-import { isSessionValid, persistToken } from './session';
+import { getSessionClaims, isSessionValid, persistToken } from './session';
 import { loginSchema, otpVerifySchema } from './zodSchema';
 import type { LoginValues, OtpVerifyValues } from './zodSchema';
 
@@ -49,6 +49,8 @@ export function LoginPage() {
   const location = useLocation();
 
   const [mode, setMode] = useState<AuthMode>('credentials');
+  // Destination chosen from the login response; read by the signed-in redirect below.
+  const postLoginPath = useRef<string | null>(null);
   const [otpMobile, setOtpMobile] = useState('');
   const login = useLogin();
   const generateOtp = useGenerateOtp();
@@ -65,7 +67,12 @@ export function LoginPage() {
   const otpCode = watchOtp('otp');
 
   if (isSessionValid()) {
-    return <Navigate to="/" replace />;
+    // Also reached right after a successful sign-in (the token is persisted before
+    // navigate() runs), so a super admin outside a hospital must land on /platform here too.
+    const claims = getSessionClaims();
+    const platformUser =
+      claims?.unitId == null && (claims?.roles ?? []).some((r) => r.toLowerCase() === 'superadmin');
+    return <Navigate to={postLoginPath.current ?? (platformUser ? '/platform' : '/')} replace />;
   }
 
   const destination = sanitizeRedirectPath(
@@ -83,8 +90,9 @@ export function LoginPage() {
   const onCredentialLogin = async (data: LoginValues) => {
     try {
       const tokens = await login.mutateAsync(data);
+      postLoginPath.current = resolvePostLoginDestination(tokens as never);
       persistToken(tokens.accessToken);
-      navigate(resolvePostLoginDestination(tokens as never), { replace: true });
+      navigate(postLoginPath.current, { replace: true });
     } catch (e) { /* error displayed below */ }
   };
 
@@ -96,8 +104,9 @@ export function LoginPage() {
   const onVerifyOtpSubmit = async (data: OtpVerifyValues) => {
     try {
       const tokens = await verifyOtp.mutateAsync(data);
+      postLoginPath.current = resolvePostLoginDestination(tokens as never);
       persistToken(tokens.accessToken);
-      navigate(resolvePostLoginDestination(tokens as never), { replace: true });
+      navigate(postLoginPath.current, { replace: true });
     } catch (e) { /* error displayed below */ }
   };
 
