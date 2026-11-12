@@ -1240,7 +1240,15 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
 /* Prevent page-level horizontal overflow; keep scrolling inside containers. */
 html, body, #root {
   max-width: 100%;
+}
+
+html {
   overflow-x: hidden;
+}
+
+/* Use clip instead of hidden to prevent horizontal overflow without creating a scroll container that breaks position: sticky */
+body, #root {
+  overflow-x: clip;
 }
 
 .page {
