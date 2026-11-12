@@ -24,6 +24,10 @@ public class JwtTokenService {
     public static final String CLAIM_UID = "uid";
     public static final String CLAIM_ROLES = "roles";
     public static final String CLAIM_UNIT = "unit";
+    public static final String CLAIM_NAME = "name";
+    public static final String CLAIM_HNAME = "hname";
+    public static final String CLAIM_HCODE = "hcode";
+    public static final String CLAIM_ACT = "act";
 
     private final SecretKey key;
     private final JwtProperties properties;
@@ -38,6 +42,11 @@ public class JwtTokenService {
     }
 
     public String issue(String username, Long userId, List<String> roles, Long unitId) {
+        return issue(username, userId, roles, unitId, null, null, null, null);
+    }
+
+    public String issue(String username, Long userId, List<String> roles, Long unitId,
+                        String fullName, String hospitalName, String hospitalCode, String actingAs) {
         Instant now = Instant.now();
         Map<String, Object> claims = new HashMap<>();
         claims.put(CLAIM_UID, userId);
@@ -46,6 +55,18 @@ public class JwtTokenService {
         }
         if (unitId != null) {
             claims.put(CLAIM_UNIT, unitId);
+        }
+        if (fullName != null) {
+            claims.put(CLAIM_NAME, fullName);
+        }
+        if (hospitalName != null) {
+            claims.put(CLAIM_HNAME, hospitalName);
+        }
+        if (hospitalCode != null) {
+            claims.put(CLAIM_HCODE, hospitalCode);
+        }
+        if (actingAs != null) {
+            claims.put(CLAIM_ACT, actingAs);
         }
         return Jwts.builder()
                 .issuer(properties.getIssuer())

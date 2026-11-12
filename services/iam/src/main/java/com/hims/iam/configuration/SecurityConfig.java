@@ -39,10 +39,14 @@ public class SecurityConfig {
                                 "/api/v1/auth/validate",
                                 "/api/v1/auth/otp/generate",
                                 "/api/v1/auth/otp/verify").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/hospitals/register").permitAll()
                         .requestMatchers("/actuator/health/**", "/v3/api-docs/**",
                                 "/swagger-ui/**", "/swagger-ui.html", "/error").permitAll()
+                        .requestMatchers("/api/v1/platform/**").hasRole("SUPERADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/hospitals/current").authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/hospitals/current", "/api/v1/hospitals/current/onboarding").hasAnyRole("ADMIN", "SUPERADMIN")
                         .requestMatchers("/api/v1/users/**", "/api/v1/roles/**",
-                                "/api/v1/permissions/**", "/api/v1/notification-templates/**").hasRole("ADMIN")
+                                "/api/v1/permissions/**", "/api/v1/notification-templates/**").hasAnyRole("ADMIN", "SUPERADMIN")
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)

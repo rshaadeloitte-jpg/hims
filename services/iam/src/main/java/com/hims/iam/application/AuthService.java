@@ -4,9 +4,11 @@ import com.hims.iam.api.dto.AuthDtos.LoginRequest;
 import com.hims.iam.api.dto.AuthDtos.LoginResponse;
 import com.hims.iam.api.dto.AuthDtos.ValidateResponse;
 import com.hims.iam.application.exceptions.InvalidCredentialsException;
+import com.hims.iam.domain.model.Hospital;
 import com.hims.iam.domain.model.UserDetail;
 import com.hims.iam.domain.model.UserRole;
 import com.hims.iam.domain.model.UserRoleMaster;
+import com.hims.iam.domain.repository.HospitalRepository;
 import com.hims.iam.domain.repository.UserDetailRepository;
 import com.hims.iam.domain.repository.UserRoleMasterRepository;
 import com.hims.iam.domain.repository.UserRoleRepository;
@@ -36,6 +38,7 @@ public class AuthService {
     private final UserDetailRepository userRepository;
     private final UserRoleRepository userRoleRepository;
     private final UserRoleMasterRepository roleMasterRepository;
+    private final HospitalRepository hospitalRepository;
     private final JwtTokenService jwtTokenService;
     private final TokenRevocationService revocationService;
     private final PasswordEncoder passwordEncoder;
@@ -43,15 +46,27 @@ public class AuthService {
     public AuthService(UserDetailRepository userRepository,
                        UserRoleRepository userRoleRepository,
                        UserRoleMasterRepository roleMasterRepository,
+                       HospitalRepository hospitalRepository,
                        JwtTokenService jwtTokenService,
                        TokenRevocationService revocationService,
                        PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
         this.userRoleRepository = userRoleRepository;
         this.roleMasterRepository = roleMasterRepository;
+        this.hospitalRepository = hospitalRepository;
         this.jwtTokenService = jwtTokenService;
         this.revocationService = revocationService;
         this.passwordEncoder = passwordEncoder;
+    }
+
+    // backwards compat for tests that construct with 6 args
+    public AuthService(UserDetailRepository userRepository,
+                       UserRoleRepository userRoleRepository,
+                       UserRoleMasterRepository roleMasterRepository,
+                       JwtTokenService jwtTokenService,
+                       TokenRevocationService revocationService,
+                       PasswordEncoder passwordEncoder) {
+        this(userRepository, userRoleRepository, roleMasterRepository, null, jwtTokenService, revocationService, passwordEncoder);
     }
 
     public LoginResponse login(LoginRequest request) {
@@ -64,10 +79,30 @@ public class AuthService {
             throw new InvalidCredentialsException("IAM001", "Invalid username or password");
         }
         List<String> roles = rolesOf(user.getId());
-        String token = jwtTokenService.issue(user.getUsername(), user.getId(), roles, user.getUnitId());
+        boolean isSuperAdmin = roles.stream().anyMatch(r -> "superadmin".equalsIgnoreCase(r));
+        if (!isSuperAdmin && user.getUnitId() != null && hospitalRepository != null) {
+            Hospital h = hospitalRepository.findById(user.getUnitId()).orElse(null);
+            if (h != null && "SUSPENDED".equalsIgnoreCase(h.getLifecycleStatus())) {
+                throw new InvalidCredentialsException("IAM009", "Hospital is suspended");
+            }
+        }
+        String hospitalName = null;
+        String hospitalCode = null;
+        Boolean onboardingCompleted = null;
+        if (user.getUnitId() != null && hospitalRepository != null) {
+            Hospital h = hospitalRepository.findById(user.getUnitId()).orElse(null);
+            if (h != null) {
+                hospitalName = h.getName();
+                hospitalCode = h.getCode();
+                onboardingCompleted = "COMPLETED".equalsIgnoreCase(h.getOnboardingStatus());
+            }
+        }
+        String token = jwtTokenService.issue(user.getUsername(), user.getId(), roles, user.getUnitId(),
+                user.getFullName(), hospitalName, hospitalCode, null);
         log.info("Login success for userId={} corr-logged", user.getId());
         return new LoginResponse(token, "Bearer", jwtTokenService.ttlSeconds(),
-                user.getId(), user.getUsername(), roles);
+                user.getId(), user.getUsername(), roles,
+                user.getFullName(), user.getUnitId(), hospitalName, hospitalCode, onboardingCompleted);
     }
 
     public void logout(String token) {

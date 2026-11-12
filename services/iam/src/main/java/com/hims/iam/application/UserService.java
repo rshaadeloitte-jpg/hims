@@ -12,8 +12,13 @@ import com.hims.iam.domain.model.UserRoleMaster;
 import com.hims.iam.domain.repository.UserDetailRepository;
 import com.hims.iam.domain.repository.UserRoleMasterRepository;
 import com.hims.iam.domain.repository.UserRoleRepository;
+import com.hims.iam.security.AuthContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -53,15 +58,29 @@ public class UserService {
         userRepository.findByUsernameIgnoreCase(request.username().trim()).ifPresent(u -> {
             throw new InvalidRequestException("IAM005", "Username already exists: " + request.username());
         });
+        boolean superAdmin = isSuperAdmin();
+        Long enforcedUnitId = request.unitId();
+        if (!superAdmin) {
+            Long callerUnit = callerUnitId();
+            if (callerUnit == null) {
+                throw new AccessDeniedException("No unit");
+            }
+            enforcedUnitId = callerUnit;
+        } else if (enforcedUnitId == null) {
+            enforcedUnitId = callerUnitId();   // super admin working inside a hospital
+        }
+        if (request.roleIds() != null && !request.roleIds().isEmpty()) {
+            checkNoSuperAdmin(request.roleIds());
+        }
         UserDetail user = new UserDetail();
         user.setUsername(request.username().trim());
         user.setPasswordHash(passwordEncoder.encode(request.password()));
         user.setEmail(request.email());
         user.setFullName(request.fullName());
         user.setEmployeeId(request.employeeId());
-        user.setUnitId(request.unitId());
+        user.setUnitId(enforcedUnitId);
         user.setStatus(Boolean.TRUE);
-        stampCreate(user, request.unitId());
+        stampCreate(user, enforcedUnitId);
         user = userRepository.save(user);
 
         if (request.roleIds() != null && !request.roleIds().isEmpty()) {
@@ -73,14 +92,27 @@ public class UserService {
 
     @Transactional(readOnly = true)
     public UserView get(long id) {
-        return toView(requireUser(id));
+        UserDetail user = requireUser(id);
+        enforceTenantAccess(user);
+        return toView(user);
     }
 
     @Transactional(readOnly = true)
     public List<UserView> list(Long unitId, Long roleId) {
-        List<UserDetail> users = unitId == null
+        boolean superAdmin = isSuperAdmin();
+        Long effectiveUnitId = unitId;
+        if (!superAdmin) {
+            Long callerUnit = callerUnitId();
+            if (callerUnit == null) {
+                throw new AccessDeniedException("No unit");
+            }
+            effectiveUnitId = callerUnit;
+        } else if (effectiveUnitId == null) {
+            effectiveUnitId = callerUnitId();   // super admin working inside a hospital
+        }
+        List<UserDetail> users = effectiveUnitId == null
                 ? userRepository.findByStatusTrueOrderByIdAsc()
-                : userRepository.findByStatusTrueAndUnitIdOrderByIdAsc(unitId);
+                : userRepository.findByStatusTrueAndUnitIdOrderByIdAsc(effectiveUnitId);
         if (roleId != null) {
             users = users.stream()
                     .filter(u -> userRoleRepository.findByUserIdAndStatusTrue(u.getId()).stream()
@@ -93,6 +125,12 @@ public class UserService {
     @Transactional
     public UserView update(long id, UpdateUserRequest request) {
         UserDetail user = requireUser(id);
+        enforceTenantAccess(user);
+        if (request.unitId() != null && !request.unitId().equals(user.getUnitId())) {
+            if (!isSuperAdmin()) {
+                throw new InvalidRequestException("IAM006", "Cannot move user to another unit");
+            }
+        }
         if (request.email() != null) {
             user.setEmail(request.email());
         }
@@ -103,7 +141,14 @@ public class UserService {
             user.setEmployeeId(request.employeeId());
         }
         if (request.unitId() != null) {
-            user.setUnitId(request.unitId());
+            if (isSuperAdmin()) {
+                user.setUnitId(request.unitId());
+            } else {
+                // non-superadmin cannot change unit
+                if (!request.unitId().equals(user.getUnitId())) {
+                    throw new InvalidRequestException("IAM006", "Cannot move user to another unit");
+                }
+            }
         }
         if (request.status() != null) {
             user.setStatus(request.status());
@@ -120,7 +165,9 @@ public class UserService {
     @Transactional
     public UserView assignRoles(long id, AssignRolesRequest request) {
         UserDetail user = requireUser(id);
+        enforceTenantAccess(user);
         List<Long> roleIds = request.roleIds() == null ? List.of() : request.roleIds();
+        checkNoSuperAdmin(roleIds);
         for (Long roleId : roleIds) {
             requireRole(roleId);
         }
@@ -209,6 +256,40 @@ public class UserService {
         entity.setUpdatedDatetime(now);
         if (unitId != null) {
             entity.setUnitId(unitId);
+        }
+    }
+
+    private boolean isSuperAdmin() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null) return false;
+        return auth.getAuthorities().stream().anyMatch(a -> "ROLE_SUPERADMIN".equals(a.getAuthority()));
+    }
+
+    private Long callerUnitId() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getDetails() instanceof AuthContext ctx) {
+            return ctx.unitId();
+        }
+        return null;
+    }
+
+    private void enforceTenantAccess(UserDetail target) {
+        if (isSuperAdmin()) return;
+        Long callerUnit = callerUnitId();
+        if (callerUnit == null) {
+            throw new AccessDeniedException("No unit");
+        }
+        if (target.getUnitId() == null || !target.getUnitId().equals(callerUnit)) {
+            throw new ResourceNotFoundException("IAM006", "User not found: " + target.getId());
+        }
+    }
+
+    private void checkNoSuperAdmin(List<Long> roleIds) {
+        for (Long roleId : roleIds) {
+            UserRoleMaster rm = roleMasterRepository.findById(roleId).orElse(null);
+            if (rm != null && "superadmin".equalsIgnoreCase(rm.getCode())) {
+                throw new InvalidRequestException("IAM013", "Cannot grant superadmin role");
+            }
         }
     }
 }
