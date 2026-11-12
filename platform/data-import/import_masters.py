@@ -1651,6 +1651,11 @@ CREATE TEMP TABLE staging_lgd_village_gp (
 \\copy staging_geo_block_village FROM '{block_village_csv}' WITH (FORMAT csv, HEADER true, QUOTE '"', ESCAPE '\\');
 \\copy staging_lgd_village_gp FROM '{village_gp_csv}' WITH (FORMAT csv, HEADER true, QUOTE '"', ESCAPE '\\');
 
+-- Temp tables have no statistics until analyzed; without them large states plan nested loops
+ANALYZE staging_geo_district, staging_geo_sub_district, staging_geo_block, staging_geo_village,
+    staging_lgd_local_body, staging_lgd_ward, staging_lgd_ward_coverage, staging_geo_block_village,
+    staging_lgd_village_gp;
+
 -- Orphan threshold and collision validation DO block
 DO $$
 DECLARE
@@ -1751,8 +1756,8 @@ BEGIN
         SELECT 1 FROM staging_lgd_local_body lb WHERE lb.code = st.local_body_code
     )) OR st.code IN (
         SELECT code FROM staging_lgd_ward GROUP BY code HAVING COUNT(DISTINCT ward_category) > 1
-        UNION
-        SELECT w.code FROM ihms_master.lgd_ward w WHERE w.ward_category <> st.ward_category
+    ) OR EXISTS (
+        SELECT 1 FROM ihms_master.lgd_ward w WHERE w.code = st.code AND w.ward_category <> st.ward_category
     );
     IF v_total > 0 AND (v_orphans::numeric / v_total::numeric) > 0.005 THEN
         FOR r IN
@@ -1765,8 +1770,8 @@ BEGIN
                 SELECT 1 FROM staging_lgd_local_body lb WHERE lb.code = st.local_body_code
             )) OR st.code IN (
                 SELECT code FROM staging_lgd_ward GROUP BY code HAVING COUNT(DISTINCT ward_category) > 1
-                UNION
-                SELECT w.code FROM ihms_master.lgd_ward w WHERE w.ward_category <> st.ward_category
+            ) OR EXISTS (
+                SELECT 1 FROM ihms_master.lgd_ward w WHERE w.code = st.code AND w.ward_category <> st.ward_category
             )
             LIMIT 20
         LOOP
