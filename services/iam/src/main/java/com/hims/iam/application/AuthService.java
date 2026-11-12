@@ -43,6 +43,7 @@ public class AuthService {
     private final TokenRevocationService revocationService;
     private final PasswordEncoder passwordEncoder;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public AuthService(UserDetailRepository userRepository,
                        UserRoleRepository userRoleRepository,
                        UserRoleMasterRepository roleMasterRepository,
@@ -78,7 +79,14 @@ public class AuthService {
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             throw new InvalidCredentialsException("IAM001", "Invalid username or password");
         }
-        List<String> roles = rolesOf(user.getId());
+        return issueSession(user, rolesOf(user.getId()));
+    }
+
+    /**
+     * Shared by password and OTP login: refuses users of a suspended hospital and
+     * issues the token with the hospital claims.
+     */
+    public LoginResponse issueSession(UserDetail user, List<String> roles) {
         boolean isSuperAdmin = roles.stream().anyMatch(r -> "superadmin".equalsIgnoreCase(r));
         if (!isSuperAdmin && user.getUnitId() != null && hospitalRepository != null) {
             Hospital h = hospitalRepository.findById(user.getUnitId()).orElse(null);

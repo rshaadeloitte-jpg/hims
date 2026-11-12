@@ -45,6 +45,13 @@ public class OtpService {
     private final PasswordEncoder passwordEncoder;
     private final boolean otpReturnInResponse; // true in dev, false in prod
 
+    private AuthService authService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAuthService(AuthService authService) {
+        this.authService = authService;
+    }
+
     public OtpService(OtpChallengeRepository otpRepository,
                       UserDetailRepository userRepository,
                       UserRoleRepository userRoleRepository,
@@ -119,8 +126,12 @@ public class OtpService {
             throw new InvalidCredentialsException("IAM002", "Account is disabled");
         }
         List<String> roles = rolesOf(user.getId());
-        String token = jwtTokenService.issue(user.getUsername(), user.getId(), roles, user.getUnitId());
         log.info("OTP verify success for userId={} identifier={}", user.getId(), idNorm);
+        if (authService != null) {
+            // same suspended-hospital check and hospital claims as password login
+            return authService.issueSession(user, roles);
+        }
+        String token = jwtTokenService.issue(user.getUsername(), user.getId(), roles, user.getUnitId());
         return new LoginResponse(token, "Bearer", jwtTokenService.ttlSeconds(), user.getId(), user.getUsername(), roles);
     }
 
