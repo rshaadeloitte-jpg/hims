@@ -48,6 +48,30 @@ export interface NotificationTemplate {
 
 export interface AuthTokens {
   accessToken: string;
-  refreshToken: string;
-  expiresIn: number;
+  refreshToken?: string;
+  expiresIn?: number;
+  tokenType?: string;
+  expiresInSeconds?: number;
+  userId?: number;
+  username?: string;
+  roles?: string[];
+  fullName?: string | null;
+  unitId?: number | null;
+  hospitalName?: string | null;
+  hospitalCode?: string | null;
+  onboardingCompleted?: boolean | null;
+}
+
+export interface LoginResponse extends AuthTokens {
+  accessToken: string;
+  tokenType: string;
+  expiresInSeconds: number;
+  userId: number;
+  username: string;
+  roles: string[];
+  fullName: string | null;
+  unitId: number | null;
+  hospitalName: string | null;
+  hospitalCode: string | null;
+  onboardingCompleted: boolean | null;
 }

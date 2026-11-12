@@ -3,6 +3,7 @@ import {
   clearSession,
   decodeJwtPayload,
   getAccessToken,
+  getSessionClaims,
   isSessionValid,
 } from "../../features/auth/session";
 
@@ -10,6 +11,11 @@ export interface CurrentUser {
   name: string;
   username: string;
   role: string;
+  roles: string[];
+  unitId?: number;
+  hospitalName?: string;
+  hospitalCode?: string;
+  actingAs?: string;
   email: string;
   initials: string;
   authenticated: boolean;
@@ -22,6 +28,14 @@ function initialsOf(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
+function roleLabel(roles: string[]): string {
+  const lower = roles.map((r) => r.toLowerCase());
+  if (lower.includes("superadmin")) return "Super Admin";
+  if (lower.includes("admin")) return "Hospital Admin";
+  if (roles.length > 0) return roles[0];
+  return "Staff";
+}
+
 /**
  * Best-effort current-user resolver.
  * - Decodes `access_token` JWT claims if the session is valid.
@@ -31,31 +45,53 @@ export function useCurrentUser(): CurrentUser {
   return useMemo(() => {
     try {
       if (isSessionValid()) {
+        const claims = getSessionClaims();
+        if (claims) {
+          const rawPayload = decodeJwtPayload(getAccessToken() ?? "") ?? {};
+          const name =
+            claims.name ||
+            (rawPayload["fullName"] as string) ||
+            claims.username ||
+            "HIMS User";
+          const roles = claims.roles.length > 0 ? claims.roles : ["Staff"];
+          const role = roleLabel(roles);
+          const email = (rawPayload["email"] as string) || "";
+          return {
+            name: String(name),
+            username: String(claims.username),
+            role: String(role),
+            roles,
+            unitId: claims.unitId,
+            hospitalName: claims.hospitalName,
+            hospitalCode: claims.hospitalCode,
+            actingAs: claims.actingAs,
+            email: String(email),
+            initials: initialsOf(String(name)),
+            authenticated: true,
+          };
+        }
         const token = getAccessToken();
         if (token) {
-          const claims = decodeJwtPayload(token);
-          if (claims) {
+          const claims2 = decodeJwtPayload(token);
+          if (claims2) {
             const name =
-              (claims["name"] as string) ||
-              (claims["fullName"] as string) ||
-              (claims["preferred_username"] as string) ||
-              (claims["sub"] as string) ||
+              (claims2["name"] as string) ||
+              (claims2["fullName"] as string) ||
+              (claims2["preferred_username"] as string) ||
+              (claims2["sub"] as string) ||
               "HIMS User";
-            const role =
-              (claims["role"] as string) ||
-              (Array.isArray(claims["roles"])
-                ? String((claims["roles"] as string[])[0])
-                : undefined) ||
-              "Staff";
-            const email = (claims["email"] as string) || "";
+            const rolesArr = Array.isArray(claims2["roles"]) ? (claims2["roles"] as string[]) : [];
+            const role = rolesArr.length ? roleLabel(rolesArr.map(String)) : String((claims2["role"] as string) || "Staff");
+            const email = (claims2["email"] as string) || "";
             const username =
-              (claims["preferred_username"] as string) ||
-              (claims["sub"] as string) ||
+              (claims2["preferred_username"] as string) ||
+              (claims2["sub"] as string) ||
               name;
             return {
               name: String(name),
               username: String(username),
               role: String(role),
+              roles: rolesArr.map(String),
               email: String(email),
               initials: initialsOf(String(name)),
               authenticated: true,
@@ -70,6 +106,7 @@ export function useCurrentUser(): CurrentUser {
       name: "Demo User",
       username: "demo",
       role: "Guest",
+      roles: [],
       email: "",
       initials: "DU",
       authenticated: false,

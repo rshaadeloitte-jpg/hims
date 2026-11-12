@@ -1,6 +1,6 @@
 import { getAccessToken, isSessionValid } from "../features/auth/session";
 
-const SKIP_PATHS = new Set(["/api/v1/auth/login", "/api/v1/auth/refresh"]);
+const SKIP_PATHS = new Set(["/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/hospitals/register"]);
 
 let installed = false;
 let originalFetch: typeof window.fetch | null = null;

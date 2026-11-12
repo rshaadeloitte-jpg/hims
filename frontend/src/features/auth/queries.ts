@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { User, Role, Permission, NotificationTemplate, AuthTokens } from './types';
+import type { User, Role, Permission, NotificationTemplate, AuthTokens, LoginResponse } from './types';
 import { getAccessToken } from './session';
 
 const API = '/api/v1';
@@ -35,7 +35,7 @@ async function api<T>(url: string, opts?: RequestInit): Promise<T> {
 export function useLogin() {
   return useMutation({
     mutationFn: (data: { username: string; password: string }) =>
-      api<AuthTokens>(`${API}/auth/login`, { method: 'POST', body: JSON.stringify(data) }),
+      api<LoginResponse>(`${API}/auth/login`, { method: 'POST', body: JSON.stringify(data) }),
   });
 }
 

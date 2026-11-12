@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import {
   Box,
   Button,
@@ -72,11 +72,19 @@ export function LoginPage() {
     (location.state as { from?: unknown } | null)?.from,
   );
 
+  function resolvePostLoginDestination(res: { roles?: string[] | null; unitId?: number | null; onboardingCompleted?: boolean | null }): string {
+    const roles = (res.roles ?? []).map((r) => String(r).toLowerCase());
+    const isSuper = roles.includes("superadmin");
+    if (isSuper && (res.unitId == null)) return "/platform";
+    if (res.onboardingCompleted === false) return "/onboarding";
+    return destination;
+  }
+
   const onCredentialLogin = async (data: LoginValues) => {
     try {
       const tokens = await login.mutateAsync(data);
       persistToken(tokens.accessToken);
-      navigate(destination, { replace: true });
+      navigate(resolvePostLoginDestination(tokens as never), { replace: true });
     } catch (e) { /* error displayed below */ }
   };
 
@@ -89,7 +97,7 @@ export function LoginPage() {
     try {
       const tokens = await verifyOtp.mutateAsync(data);
       persistToken(tokens.accessToken);
-      navigate(destination, { replace: true });
+      navigate(resolvePostLoginDestination(tokens as never), { replace: true });
     } catch (e) { /* error displayed below */ }
   };
 
@@ -177,6 +185,9 @@ export function LoginPage() {
                   Login failed. Check credentials.
                 </Text>
               )}
+              <Text fontSize="sm" textAlign="center">
+                <Link to="/register-hospital">Register your hospital</Link>
+              </Text>
             </VStack>
           ) : (
             <VStack gap={4} align="stretch">

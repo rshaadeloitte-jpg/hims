@@ -2,6 +2,16 @@
  * Single source of truth for authentication tokens and session validity.
  */
 
+export interface SessionClaims {
+  username: string;
+  name?: string;
+  roles: string[];
+  unitId?: number;
+  hospitalName?: string;
+  hospitalCode?: string;
+  actingAs?: string;
+}
+
 export function decodeJwtPayload(token: string): Record<string, unknown> | null {
   try {
     const parts = token.split('.');
@@ -75,6 +85,62 @@ export function isSessionValid(): boolean {
   return true;
 }
 
+export function getSessionClaims(): SessionClaims | null {
+  const token = getAccessToken();
+  if (!token) return null;
+  const payload = decodeJwtPayload(token);
+  if (!payload) return null;
+  const username = (payload.sub as string) || (payload.preferred_username as string) || "";
+  if (!username) return null;
+  const rolesRaw = payload.roles;
+  const roles: string[] = Array.isArray(rolesRaw) ? (rolesRaw as string[]).map(String) : typeof rolesRaw === "string" ? [rolesRaw] : typeof payload.role === "string" ? [payload.role as string] : [];
+  // roles may also be under "role" singular or roles array; normalize lower
+  const unitVal = payload.unit ?? payload.unitId;
+  const unitId = typeof unitVal === "number" && Number.isFinite(unitVal) ? unitVal : undefined;
+  const hospitalName = typeof payload.hname === "string" ? (payload.hname as string) : typeof payload.hospitalName === "string" ? (payload.hospitalName as string) : undefined;
+  const hospitalCode = typeof payload.hcode === "string" ? (payload.hcode as string) : typeof payload.hospitalCode === "string" ? (payload.hospitalCode as string) : undefined;
+  const actingAs = typeof payload.act === "string" ? (payload.act as string) : undefined;
+  const name = typeof payload.name === "string" ? (payload.name as string) : typeof payload.fullName === "string" ? (payload.fullName as string) : undefined;
+  return { username: String(username), name, roles, unitId, hospitalName, hospitalCode, actingAs };
+}
+
+export function isSuperAdmin(): boolean {
+  const claims = getSessionClaims();
+  if (!claims) return false;
+  return claims.roles.some((r) => r.toLowerCase() === "superadmin");
+}
+
+export function isHospitalAdmin(): boolean {
+  const claims = getSessionClaims();
+  if (!claims) return false;
+  return claims.roles.some((r) => r.toLowerCase() === "admin");
+}
+
+export function currentUnitId(): number | undefined {
+  return getSessionClaims()?.unitId;
+}
+
+export function enterHospital(token: string): void {
+  try {
+    const current = getAccessToken();
+    if (current) localStorage.setItem("platform_token", current);
+  } catch { /* ignore */ }
+  persistToken(token);
+}
+
+export function exitHospital(): void {
+  try {
+    const platform = localStorage.getItem("platform_token");
+    if (platform) {
+      persistToken(platform);
+    } else {
+      clearSession();
+      return;
+    }
+  } catch { /* ignore */ }
+  try { localStorage.removeItem("platform_token"); } catch { /* ignore */ }
+}
+
 /**
  * Clears authentication tokens from localStorage, sessionStorage, and cookies.
  */
@@ -83,6 +149,7 @@ export function clearSession(): void {
     localStorage.removeItem('access_token');
     localStorage.removeItem('auth_token');
     localStorage.removeItem('refresh_token');
+    localStorage.removeItem('platform_token');
   } catch {
     /* ignore */
   }

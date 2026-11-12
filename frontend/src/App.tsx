@@ -74,6 +74,10 @@ import { InteropNewPage } from "./features/interop-new/InteropNewPage";
 import { AppConfigPage } from "./features/commons/AppConfig";
 import { AuditTrailPage } from "./features/commons/AuditTrail";
 import { HospitalSetupPage } from "./features/commons/HospitalSetup";
+import { RegisterHospitalPage } from "./features/platform/RegisterHospitalPage";
+import { PlatformDashboardPage } from "./features/platform/PlatformDashboardPage";
+import { OnboardingWizard } from "./features/platform/OnboardingWizard";
+import { RequireSuperAdmin } from "./features/platform/RequireSuperAdmin";
 
 /**
  * App shell + routes.
@@ -177,6 +181,7 @@ export default function App() {
     <Routes>
       {/* Public Auth */}
       <Route path="/auth/login" element={<LoginPage />} />
+      <Route path="/register-hospital" element={<RegisterHospitalPage />} />
 
       {/* Protected Home */}
       <Route
@@ -184,6 +189,29 @@ export default function App() {
         element={
           <RequireAuth>
             <HomePage />
+          </RequireAuth>
+        }
+      />
+
+      <Route
+        path="/platform"
+        element={
+          <RequireAuth>
+            <RequireSuperAdmin>
+              <AppShell>
+                <PlatformDashboardPage />
+              </AppShell>
+            </RequireSuperAdmin>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/onboarding"
+        element={
+          <RequireAuth>
+            <AppShell>
+              <OnboardingWizard />
+            </AppShell>
           </RequireAuth>
         }
       />

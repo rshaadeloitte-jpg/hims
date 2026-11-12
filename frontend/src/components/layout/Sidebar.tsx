@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { LayoutIcon } from "./LayoutIcon";
 import { NAV_SECTIONS } from "./navConfig";
+import { getSessionClaims } from "../../features/auth/session";
 
 interface SidebarProps {
   collapsed: boolean;
@@ -25,11 +26,23 @@ const SIDEBAR_BG = "#1F1F1F";
  * active-route highlighting. Icon rail on desktop when collapsed,
  * overlay drawer on mobile.
  */
+function hasRole(roles: string[], required?: string[]): boolean {
+  if (!required || required.length === 0) return true;
+  const lower = roles.map((r) => r.toLowerCase());
+  return required.some((r) => lower.includes(r.toLowerCase()));
+}
+
 export function Sidebar({ collapsed, mobileOpen, onCloseMobile }: SidebarProps) {
   const { pathname } = useLocation();
+  const claims = getSessionClaims();
+  const userRoles = claims?.roles ?? [];
+  const visibleSections = NAV_SECTIONS.filter((s) => hasRole(userRoles, s.roles)).map((s) => ({
+    ...s,
+    items: s.items.filter((it) => hasRole(userRoles, it.roles)),
+  })).filter((s) => s.items.length > 0);
   const [openSections, setOpenSections] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {};
-    for (const s of NAV_SECTIONS) {
+    for (const s of visibleSections) {
       initial[s.id] = sectionHasActivePath(s.id, window.location.pathname);
     }
     initial["overview"] = true;
@@ -38,7 +51,7 @@ export function Sidebar({ collapsed, mobileOpen, onCloseMobile }: SidebarProps) 
   });
 
   useEffect(() => {
-    for (const s of NAV_SECTIONS) {
+    for (const s of visibleSections) {
       if (sectionHasActivePath(s.id, pathname)) {
         setOpenSections((prev) => (prev[s.id] ? prev : { ...prev, [s.id]: true }));
       }
@@ -98,7 +111,7 @@ export function Sidebar({ collapsed, mobileOpen, onCloseMobile }: SidebarProps) 
         }}
       >
         <VStack as="nav" p={2.5} gap={1} flex={1} align="stretch">
-          {NAV_SECTIONS.map((section) => {
+          {visibleSections.map((section) => {
             const open = collapsed ? true : (openSections[section.id] ?? false);
             const active = sectionHasActivePath(section.id, pathname);
             return (
