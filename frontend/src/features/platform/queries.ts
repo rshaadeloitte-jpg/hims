@@ -19,15 +19,29 @@ function authHeader(): string | undefined {
   return undefined;
 }
 
-async function api<T>(url: string, opts?: RequestInit): Promise<T> {
+export async function api<T>(url: string, opts?: RequestInit): Promise<T> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   const auth = authHeader();
   if (auth) headers["Authorization"] = auth;
   const merged = { ...headers, ...(opts?.headers as Record<string, string> | undefined) };
   const res = await fetch(url, { ...opts, headers: merged });
-  if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+  if (!res.ok) {
+    let text = "";
+    try { text = await res.text(); } catch { text = res.statusText; }
+    let body: unknown = null;
+    try { body = text ? JSON.parse(text) : null; } catch { body = null; }
+    const b = (body ?? {}) as Record<string, unknown>;
+    const message = typeof b.message === "string" && b.message.length > 0 ? (b.message as string) : text || res.statusText || `Request failed with status ${res.status}`;
+    const code = typeof b.code === "string" ? (b.code as string) : typeof b.errorCode === "string" ? (b.errorCode as string) : `HTTP_${res.status}`;
+    const err = new Error(message) as Error & { code?: string; status?: number };
+    (err as unknown as Record<string, unknown>).code = code;
+    (err as unknown as Record<string, unknown>).status = res.status;
+    throw err;
+  }
   return res.json() as Promise<T>;
 }
+
+export type PlatformHospitalRow = HospitalView & { userCount?: number | null; adminUsername?: string | null };
 
 export function usePlatformSummary() {
   return useQuery<PlatformSummary>({
@@ -37,14 +51,14 @@ export function usePlatformSummary() {
 }
 
 export function usePlatformHospitals(params?: { search?: string; lifecycleStatus?: string }) {
-  return useQuery<HospitalView[]>({
+  return useQuery<PlatformHospitalRow[]>({
     queryKey: ["platform-hospitals", params],
     queryFn: () => {
       const qs = new URLSearchParams();
       if (params?.search) qs.set("search", params.search);
       if (params?.lifecycleStatus) qs.set("lifecycleStatus", params.lifecycleStatus);
       const suffix = qs.toString() ? `?${qs.toString()}` : "";
-      return api(`/api/v1/platform/hospitals${suffix}`);
+      return api<PlatformHospitalRow[]>(`/api/v1/platform/hospitals${suffix}`);
     },
   });
 }

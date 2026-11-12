@@ -1,4 +1,4 @@
-import { Link, Route, Routes } from "react-router-dom";
+import { Link, Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "./components/layout";
 import { MasterEditPage } from "./features/masters/MasterEditPage";
 import { MasterListPage } from "./features/masters/MasterListPage";
@@ -78,6 +78,7 @@ import { RegisterHospitalPage } from "./features/platform/RegisterHospitalPage";
 import { PlatformDashboardPage } from "./features/platform/PlatformDashboardPage";
 import { OnboardingWizard } from "./features/platform/OnboardingWizard";
 import { RequireSuperAdmin } from "./features/platform/RequireSuperAdmin";
+import { getSessionClaims } from "./features/auth/session";
 
 /**
  * App shell + routes.
@@ -209,9 +210,11 @@ export default function App() {
         path="/onboarding"
         element={
           <RequireAuth>
-            <AppShell>
-              <OnboardingWizard />
-            </AppShell>
+            <RequireOnboarding>
+              <AppShell>
+                <OnboardingWizard />
+              </AppShell>
+            </RequireOnboarding>
           </RequireAuth>
         }
       />
@@ -259,6 +262,14 @@ function ProfileRoute() {
       <PatientProfile patientId={id || 0} />
     </section>
   );
+}
+
+function RequireOnboarding({ children }: { children: React.ReactNode }) {
+  const claims = getSessionClaims();
+  const roles = (claims?.roles ?? []).map((r) => r.toLowerCase());
+  const allowed = roles.includes("admin") || roles.includes("superadmin");
+  if (!allowed) return <Navigate to="/" replace />;
+  return <>{children}</>;
 }
 
 function PatientSearchDemo() {

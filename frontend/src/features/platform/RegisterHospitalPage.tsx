@@ -4,9 +4,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useNavigate, Link } from "react-router-dom";
 import { DeloitteLogo } from "../../components/DeloitteIcon";
 import { FormField, TextInput } from "../../components/ui/form";
+import { HimsSelect } from "../../components/ui";
 import { registerHospitalSchema, type RegisterHospitalValues } from "./zodSchema";
 import { useRegisterHospital } from "./queries";
 import { persistToken } from "../auth/session";
+
+const HOSPITAL_TYPES = ["MULTI_SPECIALITY","SUPER_SPECIALITY","CLINIC","NURSING_HOME","DIAGNOSTIC_CENTRE","OTHER"] as const;
 
 export function RegisterHospitalPage() {
   const navigate = useNavigate();
@@ -17,14 +20,19 @@ export function RegisterHospitalPage() {
 
   const onSubmit = async (values: RegisterHospitalValues) => {
     const payload: Record<string, unknown> = { ...values };
-    // remove empty optionals so backend generates code etc
     for (const k of Object.keys(payload)) {
       if (payload[k] === "" || payload[k] === undefined) delete payload[k];
     }
-    const res = await mut.mutateAsync(payload as never);
-    persistToken(res.accessToken);
-    navigate("/onboarding", { replace: true });
+    try {
+      const res = await mut.mutateAsync(payload as never);
+      persistToken(res.accessToken);
+      navigate("/onboarding", { replace: true });
+    } catch {
+      // error is shown via mut.isError
+    }
   };
+
+  const errorMessage = mut.error ? (mut.error as Error).message : null;
 
   return (
     <Flex minH="100vh" align="center" justify="center" py={10} px={4}>
@@ -39,12 +47,38 @@ export function RegisterHospitalPage() {
           </HStack>
 
           <VStack as="form" gap={4} align="stretch" onSubmit={handleSubmit(onSubmit)}>
+            <Text fontWeight="semibold">Hospital details</Text>
             <SimpleGrid columns={{ base: 1, md: 2 }} gap={4}>
               <FormField label="Hospital name" error={errors.hospitalName?.message} required>
                 <TextInput id="hospitalName" {...register("hospitalName")} />
               </FormField>
               <FormField label="Hospital code" error={errors.hospitalCode?.message} helper="Leave blank to auto-generate">
-                <TextInput id="hospitalCode" placeholder="CITYCARE" {...register("hospitalCode")} />
+                <TextInput
+                  id="hospitalCode"
+                  placeholder="CITYCARE"
+                  {...register("hospitalCode", {
+                    onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+                      const up = e.target.value.toUpperCase();
+                      if (e.target.value !== up) e.target.value = up;
+                    },
+                  })}
+                  onInput={(e: React.FormEvent<HTMLInputElement>) => {
+                    const t = e.currentTarget;
+                    const up = t.value.toUpperCase();
+                    if (t.value !== up) t.value = up;
+                  }}
+                />
+              </FormField>
+              <FormField label="Hospital type" error={errors.hospitalType?.message}>
+                <HimsSelect id="hospitalType" {...register("hospitalType")}>
+                  <option value="">Select type</option>
+                  {HOSPITAL_TYPES.map((t) => (
+                    <option key={t} value={t}>{t}</option>
+                  ))}
+                </HimsSelect>
+              </FormField>
+              <FormField label="Registration number" error={errors.registrationNo?.message}>
+                <TextInput id="registrationNo" {...register("registrationNo")} />
               </FormField>
               <FormField label="Contact number" error={errors.contactNo?.message} required>
                 <TextInput id="contactNo" {...register("contactNo")} />
@@ -58,6 +92,12 @@ export function RegisterHospitalPage() {
               <FormField label="State" error={errors.state?.message}>
                 <TextInput id="state" {...register("state")} />
               </FormField>
+              <FormField label="Country" error={errors.country?.message}>
+                <TextInput id="country" {...register("country")} />
+              </FormField>
+              <FormField label="Pincode" error={errors.pincode?.message}>
+                <TextInput id="pincode" {...register("pincode")} />
+              </FormField>
               <FormField label="Address" error={errors.addressLine1?.message}>
                 <TextInput id="addressLine1" {...register("addressLine1")} />
               </FormField>
@@ -67,7 +107,7 @@ export function RegisterHospitalPage() {
             </SimpleGrid>
 
             <Box borderTop="1px solid" borderColor="gray.200" pt={4} mt={2}>
-              <Text fontWeight="semibold" mb={3}>Admin account</Text>
+              <Text fontWeight="semibold" mb={3}>Administrator account</Text>
               <SimpleGrid columns={{ base: 1, md: 2 }} gap={4}>
                 <FormField label="Full name" error={errors.adminFullName?.message} required>
                   <TextInput id="adminFullName" {...register("adminFullName")} />
@@ -89,7 +129,7 @@ export function RegisterHospitalPage() {
             </Button>
             {mut.isError && (
               <Text fontSize="sm" color="red.600" textAlign="center">
-                Registration failed. Check inputs.
+                {errorMessage || "Registration failed. Check inputs."}
               </Text>
             )}
             <Text fontSize="sm" textAlign="center">

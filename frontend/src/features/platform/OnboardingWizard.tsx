@@ -1,38 +1,62 @@
 import { useEffect, useState } from "react";
-import { Box, Button, Flex, HStack, Text, VStack, SimpleGrid, Input, Badge } from "@chakra-ui/react";
+import { Box, Button, Flex, HStack, Text, VStack, SimpleGrid, Input, Badge, Checkbox } from "@chakra-ui/react";
 import { useNavigate } from "react-router-dom";
-import { PageHeader, LoadingState, ErrorState } from "../../components/ui";
+import { PageHeader, LoadingState, ErrorState, EmptyStateView } from "../../components/ui";
+import { HimsSelect } from "../../components/ui";
 import { FormField, TextInput } from "../../components/ui/form";
-import { mastersApi } from "../../api/client";
-import { useCurrentHospital, useUpdateCurrentHospital, useUpdateOnboarding } from "./queries";
+import { mastersApi, ApiError } from "../../api/client";
+import { useCurrentHospital, useUpdateCurrentHospital, useUpdateOnboarding, api as platformApi } from "./queries";
 import { getSessionClaims } from "../auth/session";
 
-type DeptRow = { code: string; description: string; clinical: boolean };
+type DeptRow = { code: string; description: string; isclinical: boolean };
 type DoctorRow = { firstName: string; lastName: string };
 type StaffRow = { fullName: string; username: string; password: string; role: string };
 
 const STANDARD_DEPTS: DeptRow[] = [
-  { code: "GENMED", description: "General Medicine", clinical: true },
-  { code: "GENSURG", description: "General Surgery", clinical: true },
-  { code: "PAEDS", description: "Paediatrics", clinical: true },
-  { code: "OBGYN", description: "Obstetrics & Gynaecology", clinical: true },
-  { code: "ORTHO", description: "Orthopaedics", clinical: true },
-  { code: "EMERG", description: "Emergency", clinical: true },
-  { code: "RADIO", description: "Radiology", clinical: false },
-  { code: "LAB", description: "Laboratory", clinical: false },
-  { code: "PHARM", description: "Pharmacy", clinical: false },
+  { code: "GENMED", description: "General Medicine", isclinical: true },
+  { code: "GENSURG", description: "General Surgery", isclinical: true },
+  { code: "PAEDS", description: "Paediatrics", isclinical: true },
+  { code: "OBGYN", description: "Obstetrics & Gynaecology", isclinical: true },
+  { code: "ORTHO", description: "Orthopaedics", isclinical: true },
+  { code: "EMERG", description: "Emergency", isclinical: true },
+  { code: "RADIO", description: "Radiology", isclinical: false },
+  { code: "LAB", description: "Laboratory", isclinical: false },
+  { code: "PHARM", description: "Pharmacy", isclinical: false },
 ];
+
+const HOSPITAL_TYPES = ["MULTI_SPECIALITY","SUPER_SPECIALITY","CLINIC","NURSING_HOME","DIAGNOSTIC_CENTRE","OTHER"] as const;
+
+type ResultLine = { ok: boolean; text: string };
+
+function apiErrorMessage(err: unknown): string {
+  if (err instanceof ApiError) return `${err.code ? err.code + ": " : ""}${err.message}`;
+  if (err instanceof Error) {
+    const code = (err as Error & { code?: string }).code;
+    return code ? `${code}: ${err.message}` : err.message;
+  }
+  return String(err);
+}
 
 export function OnboardingWizard() {
   const navigate = useNavigate();
   const hospitalQ = useCurrentHospital();
   const updateHospital = useUpdateCurrentHospital();
   const onboardingMut = useUpdateOnboarding();
+  const claims = getSessionClaims();
+  const hospitalId = claims?.unitId;
+
   const [step, setStep] = useState(0);
-  const hospitalId = getSessionClaims()?.unitId;
+  // clamp onboardingStep to 0..4
+  useEffect(() => {
+    if (hospitalQ.data?.onboardingStep != null) {
+      const s = Math.max(0, Math.min(4, Number(hospitalQ.data.onboardingStep)));
+      setStep(s);
+    }
+  }, [hospitalQ.data?.onboardingStep]);
 
   // Step 1 local state
   const [profile, setProfile] = useState<Record<string, string>>({});
+  const [profileError, setProfileError] = useState<string | null>(null);
   useEffect(() => {
     if (hospitalQ.data) {
       setProfile({
@@ -52,28 +76,72 @@ export function OnboardingWizard() {
   }, [hospitalQ.data]);
 
   const [depts, setDepts] = useState<DeptRow[]>([]);
-  const [deptDone, setDeptDone] = useState(false);
+  const [existingDepts, setExistingDepts] = useState<{ code: string; description: string }[]>([]);
+  const [deptSavedCodes, setDeptSavedCodes] = useState<Set<string>>(new Set());
+  const [deptResults, setDeptResults] = useState<ResultLine[]>([]);
+
   const [doctors, setDoctors] = useState<DoctorRow[]>([{ firstName: "", lastName: "" }]);
+  const [doctorResults, setDoctorResults] = useState<ResultLine[]>([]);
+  const [doctorFieldErrors, setDoctorFieldErrors] = useState<Record<number, string>>({});
+  const [doctorSaved, setDoctorSaved] = useState<Set<string>>(new Set()); // key = firstName|lastName
+
   const [staff, setStaff] = useState<StaffRow[]>([{ fullName: "", username: "", password: "", role: "staff" }]);
-  const [roles, setRoles] = useState<{ roleId: number; roleName: string }[]>([]);
+  const [staffResults, setStaffResults] = useState<ResultLine[]>([]);
+  const [staffFieldErrors, setStaffFieldErrors] = useState<Record<number, string>>({});
+  const [staffSaved, setStaffSaved] = useState<Set<string>>(new Set());
+  const [roles, setRoles] = useState<{ id: number; code: string }[]>([]);
+  const [rolesError, setRolesError] = useState<string | null>(null);
+
+  const [step1Results, setStep1Results] = useState<ResultLine[]>([]);
+
+  // summary for finish
+  const [summary, setSummary] = useState<{ depts: number; doctors: number; users: number } | null>(null);
 
   useEffect(() => {
-    // fetch existing departments to avoid re-post
     if (!hospitalId) return;
-    mastersApi.listScoped("departmentmaster", { unitId: hospitalId, page: 0, count: 100 }).then((rows) => {
-      if (rows.length > 0) setDeptDone(true);
-    }).catch(() => {});
-    // fetch roles
-    fetch(`/api/v1/roles`, { headers: hospitalId ? {} : {} }).then((r) => r.ok ? r.json() : []).then((data: unknown) => {
-      if (Array.isArray(data)) setRoles(data as never);
-    }).catch(() => {});
+    mastersApi.listScoped("departmentmaster", { unitId: hospitalId, page: 0, count: 100 })
+      .then((rows) => {
+        const mapped = rows.map((r) => ({ code: String((r as Record<string, unknown>).code ?? ""), description: String((r as Record<string, unknown>).description ?? "") }));
+        setExistingDepts(mapped);
+      })
+      .catch(() => {});
+    // fetch roles via shared api helper (authenticated)
+    platformApi<{ id:number;code:string }[]>("/api/v1/roles")
+      .then((data) => {
+        if (Array.isArray(data)) setRoles(data.map((r: unknown) => {
+          const o = r as Record<string, unknown>;
+          return { id: Number(o.id), code: String(o.code ?? "") };
+        }));
+      })
+      .catch((e: unknown) => {
+        setRolesError(apiErrorMessage(e));
+      });
   }, [hospitalId]);
+
+  // fetch summary when entering finish step
+  useEffect(() => {
+    if (step !== 4 || !hospitalId) return;
+    Promise.all([
+      mastersApi.listScoped("departmentmaster", { unitId: hospitalId, page: 0, count: 100 }).then((r) => r.length).catch(() => 0),
+      mastersApi.listScoped("doctor", { unitId: hospitalId, page: 0, count: 100 }).then((r) => r.length).catch(() => 0),
+      platformApi<unknown[]>("/api/v1/users").then((arr) => Array.isArray(arr) ? arr.length : 0).catch(() => {
+        // fallback with unitId param
+        return platformApi<unknown[]>(`/api/v1/users?unitId=${hospitalId}`).then((a) => Array.isArray(a) ? a.length : 0).catch(() => 0);
+      }),
+    ]).then(([d, doc, u]) => setSummary({ depts: d, doctors: doc, users: u }));
+  }, [step, hospitalId]);
 
   const saveOnboarding = async (nextStep: number, completed = false) => {
     await onboardingMut.mutateAsync({ step: nextStep, completed });
   };
 
   const handleStep1 = async () => {
+    setProfileError(null);
+    setStep1Results([]);
+    if (!profile.name?.trim()) {
+      setProfileError("Hospital name is required");
+      return;
+    }
     const payload: Record<string, unknown> = {
       name: profile.name,
       hospitalType: profile.hospitalType || undefined,
@@ -87,8 +155,12 @@ export function OnboardingWizard() {
       contactNo: profile.contactNo || undefined,
       email: profile.email || undefined,
     };
-    await updateHospital.mutateAsync(payload as never);
-    // ensure unit master
+    try {
+      await updateHospital.mutateAsync(payload as never);
+    } catch (e: unknown) {
+      setStep1Results([{ ok: false, text: apiErrorMessage(e) }]);
+      return;
+    }
     if (hospitalId) {
       const unitPayload = {
         id: hospitalId,
@@ -108,54 +180,212 @@ export function OnboardingWizard() {
       } catch {
         try {
           await mastersApi.create("unitmaster", unitPayload as never);
-        } catch { /* ignore */ }
+        } catch (e: unknown) {
+          setStep1Results([{ ok: false, text: apiErrorMessage(e) }]);
+          return;
+        }
       }
     }
-    await saveOnboarding(1);
+    setStep1Results([{ ok: true, text: "Hospital profile saved" }]);
+    try {
+      await saveOnboarding(1);
+    } catch (e: unknown) {
+      setStep1Results((prev) => [...prev, { ok: false, text: apiErrorMessage(e) }]);
+      return;
+    }
     setStep(1);
   };
 
   const handleStep2 = async () => {
-    if (hospitalId && depts.length > 0 && !deptDone) {
-      for (const d of depts) {
-        if (!d.code) continue;
-        try {
-          await mastersApi.create("departmentmaster", { code: d.code, description: d.description, clinical: d.clinical } as never, hospitalId);
-        } catch { /* ignore */ }
+    setDeptResults([]);
+    if (!hospitalId) return;
+    const existingCodes = new Set(existingDepts.map((d) => d.code.toUpperCase()));
+    for (const c of deptSavedCodes) existingCodes.add(c.toUpperCase());
+
+    const toSave = depts.filter((d) => d.code.trim() !== "");
+    const newRows = toSave.filter((d) => !existingCodes.has(d.code.trim().toUpperCase()));
+
+    const results: ResultLine[] = [];
+    // show skipped as info? not required, but we can list existing as read-only below, not as result
+    let hadFailure = false;
+    const newlySaved = new Set(deptSavedCodes);
+    for (const d of newRows) {
+      const code = d.code.trim();
+      try {
+        await mastersApi.create("departmentmaster", { code, description: d.description, isclinical: d.isclinical, status: true } as never, hospitalId);
+        results.push({ ok: true, text: `Saved ${code}` });
+        newlySaved.add(code);
+      } catch (e: unknown) {
+        results.push({ ok: false, text: `${code}: ${apiErrorMessage(e)}` });
+        hadFailure = true;
       }
-      setDeptDone(true);
     }
-    await saveOnboarding(2);
+    setDeptResults(results);
+    if (hadFailure) {
+      setDeptSavedCodes(newlySaved);
+      // update existingDepts to include newly saved? not needed but keep saved set
+      return;
+    }
+    // success: update saved set and existing list for display
+    setDeptSavedCodes(newlySaved);
+    if (newRows.length > 0) {
+      // refresh existing list optimistically
+      setExistingDepts((prev) => [...prev, ...newRows.map((d) => ({ code: d.code.trim(), description: d.description }))]);
+    }
+    // if there were failures due to skipped? no
+    // even if no new rows (all skipped) we still advance
+    try {
+      await saveOnboarding(2);
+    } catch (e: unknown) {
+      setDeptResults((prev) => [...prev, { ok: false, text: apiErrorMessage(e) }]);
+      return;
+    }
     setStep(2);
   };
 
   const handleStep3 = async () => {
-    if (hospitalId) {
-      for (const doc of doctors) {
-        if (!doc.firstName) continue;
-        try {
-          await mastersApi.create("doctor", { firstName: doc.firstName, lastName: doc.lastName } as never, hospitalId);
-        } catch { /* ignore */ }
+    setDoctorResults([]);
+    setDoctorFieldErrors({});
+    if (!hospitalId) return;
+    const fieldErrors: Record<number, string> = {};
+    const toSave: { idx: number; doc: DoctorRow }[] = [];
+    doctors.forEach((doc, idx) => {
+      const fn = doc.firstName.trim();
+      const ln = doc.lastName.trim();
+      // skip completely empty rows
+      if (!fn && !ln) return;
+      if (!fn || !ln) {
+        fieldErrors[idx] = "Both first and last name are required";
+        return;
+      }
+      const key = `${fn}|${ln}`;
+      if (doctorSaved.has(key)) return; // already saved
+      toSave.push({ idx, doc: { firstName: fn, lastName: ln } });
+    });
+    if (Object.keys(fieldErrors).length > 0) {
+      setDoctorFieldErrors(fieldErrors);
+      const results: ResultLine[] = Object.entries(fieldErrors).map(([k, msg]) => ({ ok: false, text: `Row ${Number(k)+1}: ${msg}` }));
+      setDoctorResults(results);
+      return;
+    }
+    if (toSave.length === 0) {
+      // nothing to save, just advance
+      try {
+        await saveOnboarding(3);
+      } catch (e: unknown) {
+        setDoctorResults([{ ok: false, text: apiErrorMessage(e) }]);
+        return;
+      }
+      setStep(3);
+      return;
+    }
+    const results: ResultLine[] = [];
+    let hadFailure = false;
+    const newSaved = new Set(doctorSaved);
+    for (const { doc } of toSave) {
+      const key = `${doc.firstName}|${doc.lastName}`;
+      try {
+        await mastersApi.create("doctor", { firstName: doc.firstName, lastName: doc.lastName, status: true } as never, hospitalId);
+        results.push({ ok: true, text: `Saved ${doc.firstName} ${doc.lastName}` });
+        newSaved.add(key);
+      } catch (e: unknown) {
+        results.push({ ok: false, text: `${doc.firstName} ${doc.lastName}: ${apiErrorMessage(e)}` });
+        hadFailure = true;
       }
     }
-    await saveOnboarding(3);
+    setDoctorResults(results);
+    setDoctorSaved(newSaved);
+    if (hadFailure) return;
+    try {
+      await saveOnboarding(3);
+    } catch (e: unknown) {
+      setDoctorResults((prev) => [...prev, { ok: false, text: apiErrorMessage(e) }]);
+      return;
+    }
     setStep(3);
   };
 
   const handleStep4 = async () => {
-    for (const s of staff) {
-      if (!s.username || !s.password) continue;
-      const role = roles.find((r) => r.roleName.toLowerCase() === s.role.toLowerCase());
-      const roleIds = role ? [role.roleId] : [];
-      try {
-        await fetch(`/api/v1/users`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${localStorage.getItem("access_token")}` },
-          body: JSON.stringify({ username: s.username, password: s.password, fullName: s.fullName, unitId: hospitalId, roleIds }),
-        });
-      } catch { /* ignore */ }
+    setStaffResults([]);
+    setStaffFieldErrors({});
+    if (!hospitalId) return;
+    // validate roles fetch error?
+    const fieldErrors: Record<number, string> = {};
+    const toSave: { idx: number; s: StaffRow }[] = [];
+    staff.forEach((s, idx) => {
+      const u = s.username.trim();
+      const p = s.password;
+      if (!u && !p && !s.fullName.trim()) return; // empty row skip
+      if (u.length < 3) {
+        fieldErrors[idx] = "Username must be at least 3 characters";
+        return;
+      }
+      if (p.length < 8) {
+        fieldErrors[idx] = "Password must be at least 8 characters";
+        return;
+      }
+      const key = u;
+      if (staffSaved.has(key)) return;
+      toSave.push({ idx, s });
+    });
+    if (Object.keys(fieldErrors).length > 0) {
+      setStaffFieldErrors(fieldErrors);
+      const results: ResultLine[] = Object.entries(fieldErrors).map(([k, msg]) => ({ ok: false, text: `Row ${Number(k)+1}: ${msg}` }));
+      setStaffResults(results);
+      return;
     }
-    await saveOnboarding(4);
+    if (rolesError) {
+      setStaffResults([{ ok: false, text: rolesError }]);
+      return;
+    }
+    if (toSave.length === 0) {
+      try {
+        await saveOnboarding(4);
+      } catch (e: unknown) {
+        setStaffResults([{ ok: false, text: apiErrorMessage(e) }]);
+        return;
+      }
+      setStep(4);
+      return;
+    }
+    const results: ResultLine[] = [];
+    let hadFailure = false;
+    const newSaved = new Set(staffSaved);
+    for (const { s } of toSave) {
+      const role = roles.find((r) => r.code.toLowerCase() === s.role.toLowerCase());
+      const roleIds = role ? [role.id] : [];
+      try {
+        const res = await fetch(`/api/v1/users`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username: s.username.trim(), password: s.password, fullName: s.fullName, unitId: hospitalId, roleIds }),
+        });
+        if (!res.ok) {
+          let text = await res.text();
+          let msg = text;
+          try {
+            const j = JSON.parse(text);
+            if (j.message) msg = j.message;
+            else if (j.errorCode) msg = `${j.errorCode}: ${msg}`;
+          } catch {}
+          throw new Error(msg);
+        }
+        results.push({ ok: true, text: `Saved ${s.username}` });
+        newSaved.add(s.username.trim());
+      } catch (e: unknown) {
+        results.push({ ok: false, text: `${s.username}: ${apiErrorMessage(e)}` });
+        hadFailure = true;
+      }
+    }
+    setStaffResults(results);
+    setStaffSaved(newSaved);
+    if (hadFailure) return;
+    try {
+      await saveOnboarding(4);
+    } catch (e: unknown) {
+      setStaffResults((prev) => [...prev, { ok: false, text: apiErrorMessage(e) }]);
+      return;
+    }
     setStep(4);
   };
 
@@ -163,6 +393,10 @@ export function OnboardingWizard() {
     await saveOnboarding(5, true);
     navigate("/", { replace: true });
   };
+
+  if (!hospitalId) {
+    return <EmptyStateView title="No hospital context" description="Onboarding needs a hospital context. Please log in with a hospital account or ask your administrator to assign you to a hospital." />;
+  }
 
   if (hospitalQ.isLoading) return <LoadingState />;
   if (hospitalQ.isError) return <ErrorState description={String(hospitalQ.error)} />;
@@ -174,7 +408,15 @@ export function OnboardingWizard() {
       <PageHeader title="Hospital Onboarding" description={`Step ${step + 1} of ${steps.length}: ${steps[step]}`} />
       <HStack gap={2} mb={6} wrap="wrap">
         {steps.map((label, idx) => (
-          <Badge key={label} colorPalette={idx === step ? "green" : idx < step ? "gray" : "gray"} variant={idx === step ? "solid" : "subtle"} px={3} py={1} borderRadius="full">
+          <Badge
+            key={label}
+            colorPalette={idx === step ? "green" : idx < step ? "gray" : "gray"}
+            variant={idx === step ? "solid" : "subtle"}
+            px={3} py={1}
+            borderRadius="full"
+            cursor="pointer"
+            onClick={() => setStep(idx)}
+          >
             {idx + 1}. {label}
           </Badge>
         ))}
@@ -183,8 +425,28 @@ export function OnboardingWizard() {
       {step === 0 && (
         <VStack gap={4} align="stretch" bg="white" p={6} borderWidth="1px" borderColor="gray.200" borderRadius="lg">
           <SimpleGrid columns={{ base: 1, md: 2 }} gap={4}>
-            <FormField label="Hospital name" required>
+            <FormField label="Hospital name" required error={profileError ?? undefined}>
               <TextInput value={profile.name ?? ""} onChange={(e) => setProfile((p) => ({ ...p, name: e.target.value }))} />
+            </FormField>
+            <FormField label="Hospital type">
+              <HimsSelect value={profile.hospitalType ?? ""} onChange={(e) => setProfile((p) => ({ ...p, hospitalType: e.target.value }))}>
+                <option value="">Select type</option>
+                {HOSPITAL_TYPES.map((t) => (
+                  <option key={t} value={t}>{t}</option>
+                ))}
+              </HimsSelect>
+            </FormField>
+            <FormField label="Registration number">
+              <TextInput value={profile.registrationNo ?? ""} onChange={(e) => setProfile((p) => ({ ...p, registrationNo: e.target.value }))} />
+            </FormField>
+            <FormField label="Address">
+              <TextInput value={profile.addressLine1 ?? ""} onChange={(e) => setProfile((p) => ({ ...p, addressLine1: e.target.value }))} />
+            </FormField>
+            <FormField label="Country">
+              <TextInput value={profile.country ?? ""} onChange={(e) => setProfile((p) => ({ ...p, country: e.target.value }))} />
+            </FormField>
+            <FormField label="Pincode">
+              <TextInput value={profile.pincode ?? ""} onChange={(e) => setProfile((p) => ({ ...p, pincode: e.target.value }))} />
             </FormField>
             <FormField label="Contact number">
               <TextInput value={profile.contactNo ?? ""} onChange={(e) => setProfile((p) => ({ ...p, contactNo: e.target.value }))} />
@@ -202,6 +464,9 @@ export function OnboardingWizard() {
               <TextInput type="number" value={profile.bedCapacity ?? ""} onChange={(e) => setProfile((p) => ({ ...p, bedCapacity: e.target.value }))} />
             </FormField>
           </SimpleGrid>
+          {step1Results.map((r, i) => (
+            <Text key={i} fontSize="sm" color={r.ok ? "green.600" : "red.600"}>{r.text}</Text>
+          ))}
           <HStack>
             <Button variant="primary" onClick={handleStep1} loading={updateHospital.isPending || onboardingMut.isPending}>Save &amp; continue</Button>
             <Button variant="ghost" onClick={async () => { await saveOnboarding(1); setStep(1); }}>Skip</Button>
@@ -215,16 +480,35 @@ export function OnboardingWizard() {
             <Text fontWeight="semibold">Departments</Text>
             <Button size="sm" onClick={() => setDepts(STANDARD_DEPTS)}>Use standard set</Button>
           </HStack>
+          {existingDepts.length > 0 && (
+            <Box borderWidth="1px" borderColor="gray.200" borderRadius="md" p={3} bg="gray.50">
+              <Text fontSize="sm" fontWeight="semibold" mb={2}>Existing departments</Text>
+              {existingDepts.map((d) => (
+                <HStack key={d.code} gap={2} py={1}>
+                  <Text fontSize="sm" fontWeight="medium">{d.code}</Text>
+                  <Text fontSize="sm" color="gray.600">{d.description}</Text>
+                </HStack>
+              ))}
+            </Box>
+          )}
           {depts.map((d, idx) => (
             <HStack key={idx} gap={2}>
               <Input placeholder="Code" value={d.code} onChange={(e) => setDepts((prev) => prev.map((x, i) => i === idx ? { ...x, code: e.target.value } : x))} />
               <Input placeholder="Description" value={d.description} onChange={(e) => setDepts((prev) => prev.map((x, i) => i === idx ? { ...x, description: e.target.value } : x))} />
-              <label><input type="checkbox" checked={d.clinical} onChange={(e) => setDepts((prev) => prev.map((x, i) => i === idx ? { ...x, clinical: e.target.checked } : x))} /> Clinical</label>
+              <Checkbox.Root checked={d.isclinical} onCheckedChange={(e) => setDepts((prev) => prev.map((x, i) => i === idx ? { ...x, isclinical: !!e.checked } : x))}>
+                <Checkbox.HiddenInput />
+                <Checkbox.Control />
+                <Checkbox.Label>Clinical</Checkbox.Label>
+              </Checkbox.Root>
               <Button size="xs" onClick={() => setDepts((prev) => prev.filter((_, i) => i !== idx))}>Remove</Button>
             </HStack>
           ))}
-          <Button size="sm" variant="outline" onClick={() => setDepts((prev) => [...prev, { code: "", description: "", clinical: false }])}>Add row</Button>
+          <Button size="sm" variant="outline" onClick={() => setDepts((prev) => [...prev, { code: "", description: "", isclinical: false }])}>Add row</Button>
+          {deptResults.map((r, i) => (
+            <Text key={i} fontSize="sm" color={r.ok ? "green.600" : "red.600"}>{r.text}</Text>
+          ))}
           <HStack>
+            <Button variant="ghost" onClick={() => setStep(0)}>Back</Button>
             <Button variant="primary" onClick={handleStep2} loading={onboardingMut.isPending}>Save &amp; continue</Button>
             <Button variant="ghost" onClick={async () => { await saveOnboarding(2); setStep(2); }}>Skip</Button>
           </HStack>
@@ -235,14 +519,21 @@ export function OnboardingWizard() {
         <VStack gap={4} align="stretch" bg="white" p={6} borderWidth="1px" borderColor="gray.200" borderRadius="lg">
           <Text fontWeight="semibold">Doctors (optional)</Text>
           {doctors.map((doc, idx) => (
-            <HStack key={idx} gap={2}>
-              <Input placeholder="First name" value={doc.firstName} onChange={(e) => setDoctors((prev) => prev.map((x, i) => i === idx ? { ...x, firstName: e.target.value } : x))} />
-              <Input placeholder="Last name" value={doc.lastName} onChange={(e) => setDoctors((prev) => prev.map((x, i) => i === idx ? { ...x, lastName: e.target.value } : x))} />
-              <Button size="xs" onClick={() => setDoctors((prev) => prev.filter((_, i) => i !== idx))}>Remove</Button>
-            </HStack>
+            <VStack key={idx} align="stretch">
+              <HStack gap={2}>
+                <Input placeholder="First name" value={doc.firstName} onChange={(e) => setDoctors((prev) => prev.map((x, i) => i === idx ? { ...x, firstName: e.target.value } : x))} />
+                <Input placeholder="Last name" value={doc.lastName} onChange={(e) => setDoctors((prev) => prev.map((x, i) => i === idx ? { ...x, lastName: e.target.value } : x))} />
+                <Button size="xs" onClick={() => setDoctors((prev) => prev.filter((_, i) => i !== idx))}>Remove</Button>
+              </HStack>
+              {doctorFieldErrors[idx] && <Text fontSize="sm" color="red.600">{doctorFieldErrors[idx]}</Text>}
+            </VStack>
           ))}
           <Button size="sm" variant="outline" onClick={() => setDoctors((prev) => [...prev, { firstName: "", lastName: "" }])}>Add row</Button>
+          {doctorResults.map((r, i) => (
+            <Text key={i} fontSize="sm" color={r.ok ? "green.600" : "red.600"}>{r.text}</Text>
+          ))}
           <HStack>
+            <Button variant="ghost" onClick={() => setStep(1)}>Back</Button>
             <Button variant="primary" onClick={handleStep3} loading={onboardingMut.isPending}>Save &amp; continue</Button>
             <Button variant="ghost" onClick={async () => { await saveOnboarding(3); setStep(3); }}>Skip</Button>
           </HStack>
@@ -252,20 +543,28 @@ export function OnboardingWizard() {
       {step === 3 && (
         <VStack gap={4} align="stretch" bg="white" p={6} borderWidth="1px" borderColor="gray.200" borderRadius="lg">
           <Text fontWeight="semibold">Staff users (optional)</Text>
+          {rolesError && <Text fontSize="sm" color="red.600">{rolesError}</Text>}
           {staff.map((s, idx) => (
-            <HStack key={idx} gap={2} wrap="wrap">
-              <Input placeholder="Full name" value={s.fullName} onChange={(e) => setStaff((prev) => prev.map((x, i) => i === idx ? { ...x, fullName: e.target.value } : x))} maxW="160px" />
-              <Input placeholder="Username" value={s.username} onChange={(e) => setStaff((prev) => prev.map((x, i) => i === idx ? { ...x, username: e.target.value } : x))} maxW="140px" />
-              <Input placeholder="Password" type="password" value={s.password} onChange={(e) => setStaff((prev) => prev.map((x, i) => i === idx ? { ...x, password: e.target.value } : x))} maxW="140px" />
-              <select value={s.role} onChange={(e) => setStaff((prev) => prev.map((x, i) => i === idx ? { ...x, role: e.target.value } : x))} style={{ padding: 8, borderRadius: 6, border: "1px solid #E5E7EB" }}>
-                <option value="admin">admin</option>
-                <option value="staff">staff</option>
-              </select>
-              <Button size="xs" onClick={() => setStaff((prev) => prev.filter((_, i) => i !== idx))}>Remove</Button>
-            </HStack>
+            <VStack key={idx} align="stretch">
+              <HStack gap={2} wrap="wrap">
+                <Input placeholder="Full name" value={s.fullName} onChange={(e) => setStaff((prev) => prev.map((x, i) => i === idx ? { ...x, fullName: e.target.value } : x))} maxW="160px" />
+                <Input placeholder="Username" value={s.username} onChange={(e) => setStaff((prev) => prev.map((x, i) => i === idx ? { ...x, username: e.target.value } : x))} maxW="140px" />
+                <Input placeholder="Password" type="password" value={s.password} onChange={(e) => setStaff((prev) => prev.map((x, i) => i === idx ? { ...x, password: e.target.value } : x))} maxW="140px" />
+                <HimsSelect value={s.role} onChange={(e) => setStaff((prev) => prev.map((x, i) => i === idx ? { ...x, role: e.target.value } : x))} style={{ maxWidth: "140px" }}>
+                  <option value="admin">admin</option>
+                  <option value="staff">staff</option>
+                </HimsSelect>
+                <Button size="xs" onClick={() => setStaff((prev) => prev.filter((_, i) => i !== idx))}>Remove</Button>
+              </HStack>
+              {staffFieldErrors[idx] && <Text fontSize="sm" color="red.600">{staffFieldErrors[idx]}</Text>}
+            </VStack>
           ))}
           <Button size="sm" variant="outline" onClick={() => setStaff((prev) => [...prev, { fullName: "", username: "", password: "", role: "staff" }])}>Add row</Button>
+          {staffResults.map((r, i) => (
+            <Text key={i} fontSize="sm" color={r.ok ? "green.600" : "red.600"}>{r.text}</Text>
+          ))}
           <HStack>
+            <Button variant="ghost" onClick={() => setStep(2)}>Back</Button>
             <Button variant="primary" onClick={handleStep4} loading={onboardingMut.isPending}>Save &amp; continue</Button>
             <Button variant="ghost" onClick={async () => { await saveOnboarding(4); setStep(4); }}>Skip</Button>
           </HStack>
@@ -274,10 +573,14 @@ export function OnboardingWizard() {
 
       {step === 4 && (
         <VStack gap={4} align="stretch" bg="white" p={6} borderWidth="1px" borderColor="gray.200" borderRadius="lg">
-          <Text>Review completed. Click complete to finish onboarding.</Text>
+          <Text fontWeight="semibold">Summary</Text>
+          <Text>Hospital: {hospitalQ.data?.name ?? ""} ({hospitalQ.data?.code ?? ""})</Text>
+          <Text>Departments configured: {summary ? summary.depts : "…"}</Text>
+          <Text>Doctors configured: {summary ? summary.doctors : "…"}</Text>
+          <Text>Users configured: {summary ? summary.users : "…"}</Text>
           <Flex gap={3}>
+            <Button variant="ghost" onClick={() => setStep(3)}>Back</Button>
             <Button variant="primary" onClick={handleFinish} loading={onboardingMut.isPending}>Complete onboarding</Button>
-            <Button variant="ghost" onClick={() => setStep(0)}>Back to start</Button>
           </Flex>
         </VStack>
       )}

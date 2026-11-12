@@ -82,17 +82,19 @@ export function TopHeader({ onToggleSidebar, sidebarCollapsed }: TopHeaderProps)
   }, [query, visibleFlat]);
 
   return (
-    <Box
-      as="header"
-      position="sticky"
-      top={0}
-      zIndex="sticky"
-      bg="#FFFFFF"
-      borderBottom="2px solid"
-      borderColor="brand.500"
-      boxShadow="sm"
-    >
-      <Flex align="center" gap={4} px={4} h="64px">
+    <>
+      <Box
+        as="header"
+        position="sticky"
+        top={0}
+        zIndex="sticky"
+        h="64px"
+        bg="#FFFFFF"
+        borderBottom="2px solid"
+        borderColor="brand.500"
+        boxShadow="sm"
+      >
+        <Flex align="center" gap={4} px={4} h="full">
         <HStack gap={3} flex="1 0 auto">
           <IconButton
             variant="ghost"
@@ -205,6 +207,7 @@ export function TopHeader({ onToggleSidebar, sidebarCollapsed }: TopHeaderProps)
               }}
               placeholder="Search modules, bills, patients…"
               aria-label="Global search"
+              // Inline style: the global input:not([type=...]) rule in global.css would otherwise override Chakra's padding/radius props.
               style={{
                 height: 38,
                 paddingLeft: 38,
@@ -318,6 +321,7 @@ export function TopHeader({ onToggleSidebar, sidebarCollapsed }: TopHeaderProps)
           <UserMenu />
         </HStack>
       </Flex>
+      </Box>
       {claims?.actingAs && claims.hospitalName && (
         <Flex
           bg="orange.50"
@@ -344,6 +348,6 @@ export function TopHeader({ onToggleSidebar, sidebarCollapsed }: TopHeaderProps)
           </Button>
         </Flex>
       )}
-    </Box>
+    </>
   );
 }

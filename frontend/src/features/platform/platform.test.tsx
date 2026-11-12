@@ -153,11 +153,11 @@ describe("OnboardingWizard step navigation", () => {
     persistToken(makeJwt({ sub: "admin", roles: ["admin"], unit: 1001, exp: Math.floor(Date.now()/1000)+3600, hname: "City Care", hcode: "CITY" }));
     vi.spyOn(globalThis, "fetch").mockImplementation(async (url: RequestInfo | URL, init?: RequestInit) => {
       const u = String(url);
-      if (u.includes("/hospitals/current") && (!init || init.method === undefined || init.method === "GET")) return { ok: true, status: 200, json: async () => ({ id: 1001, code: "CITY", name: "City Care", city: "Pune", lifecycleStatus: "ACTIVE", onboardingStatus: "PENDING", onboardingStep: 0 }) } as Response;
+      if (u.includes("/hospitals/current") && (!init || init.method === undefined || init.method === "GET")) return { ok: true, status: 200, json: async () => ({ id: 1001, code: "CITY", name: "City Care", city: "Pune", lifecycleStatus: "ACTIVE", onboardingStatus: "PENDING", onboardingStep: 0 }) } as unknown as Response;
       if (u.includes("/masters/unitmaster")) return { ok: false, status: 404, text: async () => "not found", json: async () => ({}) } as unknown as Response;
-      if (u.includes("/masters/departmentmaster")) return { ok: true, status: 200, json: async () => ([]) } as Response;
-      if (u.includes("/roles")) return { ok: true, status: 200, json: async () => ([]) } as Response;
-      return { ok: true, status: 200, json: async () => ({ id: 1001, code: "CITY", name: "City Care", lifecycleStatus: "ACTIVE", onboardingStatus: "IN_PROGRESS", onboardingStep: 1 }) } as Response;
+      if (u.includes("/masters/departmentmaster")) return { ok: true, status: 200, json: async () => ([]), text: async () => "[]" } as unknown as Response;
+      if (u.includes("/roles")) return { ok: true, status: 200, json: async () => ([]), text: async () => "[]" } as unknown as Response;
+      return { ok: true, status: 200, json: async () => ({ id: 1001, code: "CITY", name: "City Care", lifecycleStatus: "ACTIVE", onboardingStatus: "IN_PROGRESS", onboardingStep: 1 }), text: async () => JSON.stringify({ id: 1001, code: "CITY" }) } as unknown as Response;
     });
     render(<Provider><MemoryRouter><QueryClientProvider client={qc()}><OnboardingWizard /></QueryClientProvider></MemoryRouter></Provider>);
     expect(await screen.findByText(/Hospital Onboarding/)).toBeInTheDocument();
@@ -165,5 +165,135 @@ describe("OnboardingWizard step navigation", () => {
     const skip = await screen.findByRole("button", { name: /skip/i });
     await user.click(skip);
     await waitFor(() => expect(screen.getByText("Use standard set")).toBeInTheDocument());
+  });
+});
+
+describe("OnboardingWizard departments isclinical and skip", () => {
+  it("sends isclinical and skips existing codes", async () => {
+    const user = userEvent.setup();
+    persistToken(makeJwt({ sub: "admin", roles: ["admin"], unit: 1001, exp: Math.floor(Date.now()/1000)+3600, hname: "City Care", hcode: "CITY" }));
+    const posted: Record<string, unknown>[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url: RequestInfo | URL, init?: RequestInit) => {
+      const u = String(url);
+      const method = (init?.method ?? "GET").toUpperCase();
+      if (u.includes("/hospitals/current") && method === "GET") return { ok: true, status: 200, json: async () => ({ id: 1001, code: "CITY", name: "City Care", city: "Pune", lifecycleStatus: "ACTIVE", onboardingStatus: "PENDING", onboardingStep: 1 }), text: async () => JSON.stringify({ id: 1001, code: "CITY", name: "City Care", onboardingStep: 1 }) } as unknown as Response;
+      if (u.includes("/masters/departmentmaster") && method === "GET") return { ok: true, status: 200, json: async () => ([{ code: "GENMED", description: "General Medicine" }]), text: async () => JSON.stringify([{ code: "GENMED", description: "General Medicine" }]) } as unknown as Response;
+      if (u.includes("/masters/departmentmaster") && method === "POST") {
+        const body = JSON.parse(String(init?.body ?? "{}"));
+        posted.push(body);
+        return { ok: true, status: 201, json: async () => body, text: async () => JSON.stringify(body) } as unknown as Response;
+      }
+      if (u.includes("/roles")) return { ok: true, status: 200, json: async () => ([]), text: async () => "[]" } as unknown as Response;
+      if (u.includes("/hospitals/current/onboarding") && method === "PUT") return { ok: true, status: 200, json: async () => ({ id: 1001, code: "CITY", name: "City Care", onboardingStep: 2 }), text: async () => JSON.stringify({ id: 1001 }) } as unknown as Response;
+      return { ok: true, status: 200, json: async () => ({}), text: async () => "{}" } as unknown as Response;
+    });
+    render(<Provider><MemoryRouter><QueryClientProvider client={qc()}><OnboardingWizard /></QueryClientProvider></MemoryRouter></Provider>);
+    expect(await screen.findByText("Departments")).toBeInTheDocument();
+    // existing dept listed
+    expect(await screen.findByText("GENMED")).toBeInTheDocument();
+    // add two rows: one duplicate, one new
+    await user.click(screen.getByRole("button", { name: /add row/i }));
+    await user.click(screen.getByRole("button", { name: /add row/i }));
+    const codeInputs = screen.getAllByPlaceholderText("Code");
+    expect(codeInputs.length).toBe(2);
+    await user.type(codeInputs[0], "GENMED");
+    await user.type(codeInputs[1], "NEWDEPT");
+    const descInputs = screen.getAllByPlaceholderText("Description");
+    await user.type(descInputs[1], "New Dept");
+    // toggle clinical for NEWDEPT row
+    const clinicalLabels = screen.getAllByText("Clinical");
+    // second row's checkbox is clinicalLabels[1]; click it
+    await user.click(clinicalLabels[1]);
+    await user.click(screen.getByRole("button", { name: /save & continue/i }));
+    await waitFor(() => expect(posted.length).toBe(1), { timeout: 2000 });
+    expect(posted[0].code).toBe("NEWDEPT");
+    expect((posted[0] as Record<string, unknown>).isclinical).toBe(true);
+    expect((posted[0] as Record<string, unknown>).clinical).toBeUndefined();
+    expect((posted[0] as Record<string, unknown>).status).toBe(true);
+  });
+});
+
+describe("OnboardingWizard stays on step on failure", () => {
+  it("shows error and does not advance when save fails", async () => {
+    const user = userEvent.setup();
+    persistToken(makeJwt({ sub: "admin", roles: ["admin"], unit: 1001, exp: Math.floor(Date.now()/1000)+3600, hname: "City Care", hcode: "CITY" }));
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url: RequestInfo | URL, init?: RequestInit) => {
+      const u = String(url);
+      const method = (init?.method ?? "GET").toUpperCase();
+      if (u.includes("/hospitals/current") && method === "GET") return { ok: true, status: 200, json: async () => ({ id: 1001, code: "CITY", name: "City Care", onboardingStep: 1 }), text: async () => JSON.stringify({ id: 1001, code: "CITY" }) } as unknown as Response;
+      if (u.includes("/masters/departmentmaster") && method === "GET") return { ok: true, status: 200, json: async () => ([]), text: async () => "[]" } as unknown as Response;
+      if (u.includes("/masters/departmentmaster") && method === "POST") {
+        return { ok: false, status: 400, json: async () => ({ code: "ERR", message: "Department code already exists" }), text: async () => JSON.stringify({ code: "ERR", message: "Department code already exists" }) } as unknown as Response;
+      }
+      if (u.includes("/roles")) return { ok: true, status: 200, json: async () => ([]), text: async () => "[]" } as unknown as Response;
+      if (u.includes("/hospitals/current/onboarding")) return { ok: true, status: 200, json: async () => ({ id: 1001, code: "CITY", onboardingStep: 2 }), text: async () => "{}" } as unknown as Response;
+      return { ok: true, status: 200, json: async () => ({}), text: async () => "{}" } as unknown as Response;
+    });
+    render(<Provider><MemoryRouter><QueryClientProvider client={qc()}><OnboardingWizard /></QueryClientProvider></MemoryRouter></Provider>);
+    expect(await screen.findByText("Departments")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /add row/i }));
+    const codeInput = screen.getByPlaceholderText("Code");
+    await user.type(codeInput, "FAILDEPT");
+    await user.type(screen.getByPlaceholderText("Description"), "Fail");
+    await user.click(screen.getByRole("button", { name: /save & continue/i }));
+    await waitFor(() => expect(screen.getByText(/Department code already exists/)).toBeInTheDocument(), { timeout: 2000 });
+    // still on Departments step, not advanced to Doctors
+    expect(screen.getByText("Departments")).toBeInTheDocument();
+    expect(screen.queryByText("Doctors (optional)")).not.toBeInTheDocument();
+  });
+});
+
+describe("RegisterHospitalPage server error", () => {
+  it("shows server message on 400", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => ({ ok: false, status: 400, text: async () => JSON.stringify({ code: "IAM010", message: "Hospital code already exists" }), json: async () => ({ code: "IAM010", message: "Hospital code already exists" }) } as unknown as Response));
+    const { container } = render(<Provider><MemoryRouter><QueryClientProvider client={qc()}><RegisterHospitalPage /></QueryClientProvider></MemoryRouter></Provider>);
+    const get = (id: string) => {
+      const el = container.querySelector(`#${id}`) as HTMLInputElement | null;
+      if (!el) throw new Error(`missing #${id}`);
+      return el;
+    };
+    await user.type(get("hospitalName"), "City Care");
+    await user.type(get("contactNo"), "9876543210");
+    await user.type(get("email"), "city@example.com");
+    await user.type(get("adminFullName"), "Admin User");
+    await user.type(get("adminUsername"), "cityadmin");
+    await user.type(get("adminPassword"), "password123");
+    await user.click(screen.getByRole("button", { name: /register hospital/i }));
+    expect(await screen.findByText(/Hospital code already exists/)).toBeInTheDocument();
+  });
+});
+
+describe("OnboardingWizard staff role lookup", () => {
+  it("uses { id, code } and sends roleIds", async () => {
+    const user = userEvent.setup();
+    persistToken(makeJwt({ sub: "admin", roles: ["admin"], unit: 1001, exp: Math.floor(Date.now()/1000)+3600, hname: "City Care", hcode: "CITY" }));
+    const postedUsers: Record<string, unknown>[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url: RequestInfo | URL, init?: RequestInit) => {
+      const u = String(url);
+      const method = (init?.method ?? "GET").toUpperCase();
+      if (u.includes("/hospitals/current") && method === "GET") return { ok: true, status: 200, json: async () => ({ id: 1001, code: "CITY", name: "City Care", onboardingStep: 3 }), text: async () => JSON.stringify({ id: 1001, code: "CITY", onboardingStep: 3 }) } as unknown as Response;
+      if (u.includes("/masters/departmentmaster")) return { ok: true, status: 200, json: async () => ([]), text: async () => "[]" } as unknown as Response;
+      if (u.includes("/masters/doctor")) return { ok: true, status: 200, json: async () => ([]), text: async () => "[]" } as unknown as Response;
+      if (u.includes("/api/v1/roles") && method === "GET") return { ok: true, status: 200, json: async () => ([{ id: 5, code: "admin", description: "Admin" }, { id: 6, code: "staff", description: "Staff" }]), text: async () => JSON.stringify([{ id: 5, code: "admin" }]) } as unknown as Response;
+      if (u.includes("/api/v1/users") && method === "POST") {
+        const body = JSON.parse(String(init?.body ?? "{}"));
+        postedUsers.push(body);
+        return { ok: true, status: 201, json: async () => ({}), text: async () => "{}" } as unknown as Response;
+      }
+      if (u.includes("/hospitals/current/onboarding")) return { ok: true, status: 200, json: async () => ({ id: 1001, code: "CITY", onboardingStep: 4 }), text: async () => "{}" } as unknown as Response;
+      return { ok: true, status: 200, json: async () => ({}), text: async () => "{}" } as unknown as Response;
+    });
+    render(<Provider><MemoryRouter><QueryClientProvider client={qc()}><OnboardingWizard /></QueryClientProvider></MemoryRouter></Provider>);
+    expect(await screen.findByText("Staff users (optional)")).toBeInTheDocument();
+    // staff row exists via initial state
+    const usernameInput = screen.getByPlaceholderText("Username");
+    await user.type(usernameInput, "newstaff");
+    await user.type(screen.getByPlaceholderText("Password"), "password123");
+    // role defaults to staff (id 6)
+    await user.click(screen.getByRole("button", { name: /save & continue/i }));
+    await waitFor(() => expect(postedUsers.length).toBe(1), { timeout: 2000 });
+    expect(postedUsers[0].roleIds).toEqual([6]);
+    expect((postedUsers[0] as Record<string, unknown>).unitId).toBe(1001);
   });
 });

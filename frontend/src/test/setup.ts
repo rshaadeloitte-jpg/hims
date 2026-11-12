@@ -15,6 +15,11 @@ if (typeof localStorage === "undefined") {
   };
 }
 
+// Polyfill PointerEvent for jsdom (Chakra / zag-js press handling)
+if (typeof window !== "undefined" && !(window as unknown as Record<string, unknown>).PointerEvent) {
+  (window as unknown as Record<string, unknown>).PointerEvent = (window as unknown as Record<string, unknown>).MouseEvent as unknown;
+}
+
 // Polyfill HTMLDialogElement for jsdom environment
 if (typeof HTMLDialogElement !== "undefined") {
   HTMLDialogElement.prototype.showModal = HTMLDialogElement.prototype.showModal || function (this: HTMLDialogElement) {
