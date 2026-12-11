@@ -14,6 +14,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -98,6 +100,49 @@ public class PatientController {
     @GetMapping("/{id}/documents")
     public List<PatientDocument> documents(@PathVariable long id) {
         return service.documents(id);
+    }
+
+    @DeleteMapping("/{id}/documents/{documentId}")
+    @Operation(summary = "Remove a linked patient document")
+    public ResponseEntity<Void> deleteDocument(@PathVariable long id, @PathVariable long documentId) {
+        service.deleteDocument(id, documentId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping(value = "/{id}/photo", consumes = "multipart/form-data")
+    @Operation(summary = "Upload a patient photo (multipart)")
+    public java.util.Map<String, Object> uploadPhotoMultipart(
+            @PathVariable long id,
+            @RequestParam("photo") MultipartFile file) {
+        String fileId = "photo-" + id + "-" + java.util.UUID.randomUUID().toString().substring(0, 8);
+        String url = "/api/v1/patients/" + id + "/photo?fileId=" + fileId
+                + (file != null && file.getOriginalFilename() != null ? "&name=" + file.getOriginalFilename() : "");
+        return service.savePhoto(id, fileId, url);
+    }
+
+    @PostMapping(value = "/{id}/photo", consumes = "application/json")
+    @Operation(summary = "Save a patient photo reference (JSON)")
+    public java.util.Map<String, Object> uploadPhotoJson(
+            @PathVariable long id,
+            @RequestBody(required = false) JsonNode body) {
+        String fileId = body != null && body.hasNonNull("photoFileId")
+                ? body.path("photoFileId").asText()
+                : "photo-" + id + "-" + java.util.UUID.randomUUID().toString().substring(0, 8);
+        String url = body != null && body.hasNonNull("photoUrl")
+                ? body.path("photoUrl").asText()
+                : "/api/v1/patients/" + id + "/photo?fileId=" + fileId;
+        return service.savePhoto(id, fileId, url);
+    }
+
+    @GetMapping("/{id}/photo")
+    @Operation(summary = "Get patient photo metadata/URL")
+    public java.util.Map<String, Object> getPhoto(@PathVariable long id) {
+        PatientRegistration p = service.get(id);
+        java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("patientId", id);
+        out.put("photoUrl", p.getPhotoRef());
+        out.put("photoFileId", p.getPhotoRef());
+        return out;
     }
 
     @PostMapping("/{id}/sponsors")

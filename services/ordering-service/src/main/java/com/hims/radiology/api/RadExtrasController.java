@@ -4,7 +4,10 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.hims.radiology.application.RadOrderService;
 import com.hims.radiology.application.RadTemplateService;
 import com.hims.radiology.domain.model.RadOrderDetail;
+import com.hims.radiology.domain.model.RadStudyMaster;
 import com.hims.radiology.domain.model.RadTemplate;
+import com.hims.radiology.domain.repository.RadStudyMasterRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -15,8 +18,35 @@ import java.util.List;
 public class RadExtrasController {
     private final RadOrderService orderService;
     private final RadTemplateService templateService;
+    private final RadStudyMasterRepository studyRepo;
+
+    @Autowired
+    public RadExtrasController(RadOrderService orderService,
+                               RadTemplateService templateService,
+                               @Autowired(required = false) RadStudyMasterRepository studyRepo) {
+        this.orderService = orderService;
+        this.templateService = templateService;
+        this.studyRepo = studyRepo;
+    }
+
     public RadExtrasController(RadOrderService orderService, RadTemplateService templateService) {
-        this.orderService = orderService; this.templateService = templateService;
+        this(orderService, templateService, null);
+    }
+
+    @GetMapping("/studies")
+    public List<RadStudyMaster> listStudies(@RequestParam(required = false) String modality) {
+        if (studyRepo == null) return List.of();
+        String mod = (modality == null || modality.isBlank()) ? null : modality.trim();
+        return studyRepo.findByStatusTrueOrderByItemNameAsc().stream()
+                .filter(s -> mod == null || mod.equalsIgnoreCase(s.getModality()))
+                .toList();
+    }
+
+    @PostMapping("/studies")
+    public ResponseEntity<RadStudyMaster> createStudy(@RequestBody RadStudyMaster body) {
+        body.setItemId(studyRepo.nextId());
+        body.setStatus(true);
+        return ResponseEntity.status(HttpStatus.CREATED).body(studyRepo.save(body));
     }
 
     @PostMapping("/orders/{orderId}/lines/{lineNo}/retest")

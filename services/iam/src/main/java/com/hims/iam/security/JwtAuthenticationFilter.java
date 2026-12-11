@@ -40,6 +40,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         .toList();
                 UsernamePasswordAuthenticationToken auth =
                         new UsernamePasswordAuthenticationToken(claims.getSubject(), null, authorities);
+                Long uid = claims.get(JwtTokenService.CLAIM_UID, Long.class);
+                Long unit = claims.get(JwtTokenService.CLAIM_UNIT, Long.class);
+                auth.setDetails(new AuthContext(uid, unit));
                 SecurityContextHolder.getContext().setAuthentication(auth);
             }
         }

@@ -1,21 +1,36 @@
 package com.hims.rcm.api;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.hims.billing.domain.model.Bill;
+import com.hims.billing.domain.repository.BillRepository;
 import com.hims.rcm.application.RcmM32Service;
 import com.hims.rcm.domain.model.ChiranjeeviCase;
 import com.hims.rcm.domain.model.DischargeVerification;
 import com.hims.rcm.domain.model.DmApproval;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import java.math.BigDecimal;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/rcm")
 public class RcmM32Controller {
     private final RcmM32Service service;
-    public RcmM32Controller(RcmM32Service service) { this.service = service; }
+    private final BillRepository billRepository;
+
+    @Autowired
+    public RcmM32Controller(RcmM32Service service, @Autowired(required = false) BillRepository billRepository) {
+        this.service = service;
+        this.billRepository = billRepository;
+    }
+
+    public RcmM32Controller(RcmM32Service service) {
+        this(service, null);
+    }
 
     @PostMapping("/dm-approvals")
     public ResponseEntity<DmApproval> create(@RequestBody JsonNode body) {
@@ -86,6 +101,62 @@ public class RcmM32Controller {
     public List<ChiranjeeviCase> listCj(@RequestParam(required = false) Short status) { return service.listCj(status); }
     @GetMapping("/chiranjeevi-cases/{id}")
     public ChiranjeeviCase getCj(@PathVariable long id) { return service.getCj(id); }
+
+    // ---- Frontend Chiranjeevi schemes & Patient discharge verification routes ----
+
+    @GetMapping("/chiranjeevi/schemes")
+    public List<ChiranjeeviCase> listChiranjeeviSchemes(@RequestParam(required = false) Short status) {
+        return service.listCj(status);
+    }
+
+    @PatchMapping("/chiranjeevi/schemes/{id}/approve")
+    public ChiranjeeviCase approveChiranjeeviScheme(@PathVariable long id, @RequestBody(required = false) JsonNode body) {
+        return service.decideCase(id, true, body == null ? null : textOrNull(body, "remarks"));
+    }
+
+    @PatchMapping("/chiranjeevi/schemes/{id}/reject")
+    public ChiranjeeviCase rejectChiranjeeviScheme(@PathVariable long id, @RequestBody(required = false) JsonNode body) {
+        return service.decideCase(id, false, body == null ? null : textOrNull(body, "remarks"));
+    }
+
+    @GetMapping("/patients/{patientId}/bills")
+    public List<Map<String, Object>> patientBillsForDischarge(@PathVariable long patientId) {
+        if (billRepository == null) return List.of();
+        return billRepository.findByPatientIdOrderByBillIdDesc(patientId).stream().map(b -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("billId", b.getBillId());
+            m.put("billNo", b.getBillNo());
+            m.put("patientId", b.getPatientId());
+            m.put("admissionId", b.getAdmissionId());
+            m.put("totalAmount", b.getTotalAmount());
+            m.put("balanceSelf", b.getBalanceSelf());
+            m.put("balanceNonSelf", b.getBalanceNonSelf());
+            m.put("isSettled", b.getIsSettled());
+            m.put("isCancelled", b.getIsCancelled());
+            return m;
+        }).toList();
+    }
+
+    @PostMapping("/patients/{patientId}/discharge")
+    public Map<String, Object> verifyPatientDischarge(@PathVariable long patientId, @RequestBody(required = false) JsonNode body) {
+        long admissionId = (body != null && body.hasNonNull("admissionId")) ? body.path("admissionId").asLong() : patientId;
+        List<DischargeVerification> existing = service.listDv(admissionId, null);
+        DischargeVerification dv = existing.isEmpty() ? service.startVerification(admissionId, patientId) : existing.get(0);
+        service.setBillSettled(dv.getId(), true);
+        service.setClearanceDone(dv.getId(), true);
+        DischargeVerification completed = service.complete(dv.getId(), true, null, "Verified via RCM discharge check");
+        return Map.of("success", true, "verificationId", completed.getId(), "status", completed.getDocStatus());
+    }
+
+    @PostMapping("/patients/{patientId}/block-discharge")
+    public Map<String, Object> blockPatientDischarge(@PathVariable long patientId, @RequestBody(required = false) JsonNode body) {
+        long admissionId = (body != null && body.hasNonNull("admissionId")) ? body.path("admissionId").asLong() : patientId;
+        String reason = body == null ? "Pending RCM clearance" : textOrNull(body, "remarks");
+        List<DischargeVerification> existing = service.listDv(admissionId, null);
+        DischargeVerification dv = existing.isEmpty() ? service.startVerification(admissionId, patientId) : existing.get(0);
+        DischargeVerification blocked = service.complete(dv.getId(), false, null, reason == null ? "Blocked by RCM" : reason);
+        return Map.of("success", true, "verificationId", blocked.getId(), "status", blocked.getDocStatus());
+    }
 
     private static String textOrNull(JsonNode n, String f) { JsonNode v = n.path(f); return v.isMissingNode()||v.isNull()?null:v.asText(); }
     private static String textOrThrow(JsonNode n, String f) { JsonNode v = n.path(f); if (v.isMissingNode()||v.isNull()) throw new com.hims.rcm.application.exceptions.InvalidRcmRequestException("BEXA003", f + " is required"); return v.asText(); }

@@ -6,6 +6,7 @@ import org.springframework.boot.autoconfigure.domain.EntityScan;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.FullyQualifiedAnnotationBeanNameGenerator;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 @SpringBootApplication(scanBasePackages = {
         "com.hims.forms",
@@ -13,6 +14,7 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
         "com.hims.reporting",
         "com.hims.admin"
 }, nameGenerator = FullyQualifiedAnnotationBeanNameGenerator.class)
+@EnableScheduling
 @EntityScan(basePackages = {
         "com.hims.forms",
         "com.hims.rmrs",

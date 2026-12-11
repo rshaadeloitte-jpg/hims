@@ -3,6 +3,7 @@ export interface NavItem {
   label: string;
   /** Match only exact path (default: prefix match) */
   end?: boolean;
+  roles?: string[];
 }
 
 export interface NavSection {
@@ -10,6 +11,7 @@ export interface NavSection {
   title: string;
   icon: string;
   items: NavItem[];
+  roles?: string[];
 }
 
 /**
@@ -17,6 +19,15 @@ export interface NavSection {
  * Prefix matching is used so `/billing/new` still highlights "Bills".
  */
 export const NAV_SECTIONS: NavSection[] = [
+  {
+    id: "platform",
+    title: "Platform",
+    icon: "settings",
+    roles: ["superadmin"],
+    items: [
+      { to: "/platform", label: "Hospitals" },
+    ],
+  },
   {
     id: "overview",
     title: "Overview",
@@ -133,8 +144,8 @@ export const NAV_SECTIONS: NavSection[] = [
       { to: "/reports/executions", label: "Report Runs" },
       { to: "/commons/config", label: "App Config" },
       { to: "/commons/audit", label: "Audit Trail" },
-      { to: "/commons/hospital", label: "Hospital Setup" },
-      { to: "/auth/admin", label: "User Admin" },
+      { to: "/onboarding", label: "Hospital Onboarding", roles: ["admin", "superadmin"] },
+      { to: "/auth/admin", label: "User Admin", roles: ["admin", "superadmin"] },
     ],
   },
 ];

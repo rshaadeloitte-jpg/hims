@@ -4,6 +4,7 @@ import { ApiError } from "../../api/client";
 import { deriveMetaFromRecord, getEntityMeta, isKnownEntity } from "./entityMeta";
 import { MasterTable } from "./components/MasterTable";
 import { useMasterEntities, useMasterList, type MasterListState } from "./queries";
+import { currentUnitId } from "../auth/session";
 
 /**
  * MasterListPage — the schema-driven list screen.
@@ -22,7 +23,10 @@ export function MasterListPage() {
 
   const entitiesQuery = useMasterEntities();
   const [entity, setEntity] = useState<string>(params.entity ?? "");
-  const [unitIdInput, setUnitIdInput] = useState<string>("1");
+  const [unitIdInput, setUnitIdInput] = useState<string>(() => {
+    const cid = currentUnitId();
+    return cid != null ? String(cid) : "1";
+  });
   const [searchInput, setSearchInput] = useState<string>("");
   const [search, setSearch] = useState<string | undefined>(undefined);
   const [pageIndex, setPageIndex] = useState(0);

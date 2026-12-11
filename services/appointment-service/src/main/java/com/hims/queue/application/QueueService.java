@@ -301,6 +301,81 @@ public class QueueService {
         return out;
     }
 
+    /** Doctor batch queue (M27): tokens assigned to any active counter of this doctor or their department. */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> doctorBatch(long doctorId, String dateRaw) {
+        LocalDate date = (dateRaw == null || dateRaw.isBlank())
+                ? LocalDate.now(ZoneId.systemDefault())
+                : LocalDate.parse(dateRaw.trim().substring(0, 10));
+        List<Counter> counters = counterRepository.findByDoctorIdAndStatusTrueOrderByIdAsc(doctorId);
+        java.util.Set<Long> counterIds = new java.util.HashSet<>();
+        java.util.Set<Long> deptIds = new java.util.HashSet<>();
+        for (Counter c : counters) {
+            counterIds.add(c.getId());
+            if (c.getDepartmentId() != null) deptIds.add(c.getDepartmentId());
+        }
+        List<QueueToken> allToday = tokenRepository.findByQueueDateAndStatusTrueOrderByIdAsc(date);
+        return allToday.stream()
+                .filter(t -> (t.getCounterId() != null && counterIds.contains(t.getCounterId()))
+                        || (t.getDepartmentId() != null && deptIds.contains(t.getDepartmentId())))
+                .map(t -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("tokenId", t.getId());
+                    m.put("tokenNo", t.getTokenNo());
+                    m.put("patientId", t.getPatientId());
+                    m.put("counterId", t.getCounterId());
+                    m.put("departmentId", t.getDepartmentId());
+                    m.put("priority", t.getPriority() != null && t.getPriority() == QueueToken.PRIORITY_EMERGENCY ? "EMERGENCY" : "NORMAL");
+                    m.put("status", t.getQueueStatus());
+                    m.put("createdAt", t.getAddedDatetime() != null ? t.getAddedDatetime().toInstant().toString() : null);
+                    return m;
+                })
+                .toList();
+    }
+
+    /** Counter wait-time estimation (M27): computes average wait from today's called tokens (fallback 5 min/patient). */
+    @Transactional(readOnly = true)
+    public Map<String, Object> waitTime(long counterId) {
+        Counter c = counterRepository.findById(counterId)
+                .orElseThrow(() -> new QueueNotFoundException("NOT_FOUND", "Counter not found: " + counterId));
+        LocalDate today = LocalDate.now(ZoneId.systemDefault());
+        long waiting = c.getDepartmentId() != null
+                ? tokenRepository.countByQueueDateAndDepartmentIdAndQueueStatus(today, c.getDepartmentId(), QueueToken.WAITING)
+                : tokenRepository.countByQueueDateAndQueueStatus(today, QueueToken.WAITING);
+        List<QueueToken> served = tokenRepository.findByQueueDateAndCounterIdAndStatusTrueOrderByIdAsc(today, counterId);
+        long totalMins = 0L;
+        long samples = 0L;
+        for (QueueToken t : served) {
+            if (t.getCalledAt() != null && t.getAddedDatetime() != null) {
+                long diffMin = Math.max(1L, (t.getCalledAt().getTime() - t.getAddedDatetime().getTime()) / 60000L);
+                totalMins += diffMin;
+                samples++;
+            }
+        }
+        long avgWait = samples > 0 ? Math.max(1L, Math.round((double) totalMins / samples)) : 5L;
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("counterId", counterId);
+        out.put("avgWaitMinutes", avgWait);
+        out.put("currentWaiting", waiting);
+        out.put("estimatedWaitMinutes", waiting * avgWait);
+        return out;
+    }
+
+    /** Explicitly call a specific waiting token (M27). */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public QueueToken callToken(long tokenId, Long counterId) {
+        QueueToken t = requireTransition(tokenId, QueueToken.WAITING, "call");
+        if (counterId != null) {
+            t.setCounterId(counterId);
+        }
+        t.setQueueStatus(QueueToken.CALLED);
+        Timestamp now = Timestamp.from(Instant.now());
+        t.setCalledAt(now);
+        t.setUpdatedBy(AUDIT_ACTOR_ID);
+        t.setUpdatedDatetime(now);
+        return tokenRepository.save(t);
+    }
+
     // ---------------------------------------------------------------- masters
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)

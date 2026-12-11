@@ -16,12 +16,20 @@ import { useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { DeloitteLogo } from "../DeloitteIcon";
 import { LayoutIcon } from "./LayoutIcon";
-import { NAV_FLAT } from "./navConfig";
+import { NAV_FLAT, NAV_SECTIONS } from "./navConfig";
 import { UserMenu } from "./UserMenu";
+import { useCurrentUser } from "./useCurrentUser";
+import { exitHospital, getSessionClaims } from "../../features/auth/session";
 
 interface TopHeaderProps {
   onToggleSidebar: () => void;
   sidebarCollapsed: boolean;
+}
+
+function hasRole(roles: string[], required?: string[]): boolean {
+  if (!required || required.length === 0) return true;
+  const lower = roles.map((r) => r.toLowerCase());
+  return required.some((r) => lower.includes(r.toLowerCase()));
 }
 
 function useActiveSectionTitle(): string {
@@ -44,31 +52,49 @@ function useActiveSectionTitle(): string {
 export function TopHeader({ onToggleSidebar, sidebarCollapsed }: TopHeaderProps) {
   const navigate = useNavigate();
   const breadcrumb = useActiveSectionTitle();
+  const currentUser = useCurrentUser();
+  const claims = getSessionClaims();
   const [query, setQuery] = useState("");
   const [searchFocus, setSearchFocus] = useState(false);
+
+  const visibleFlat = useMemo(() => {
+    const roles = claims?.roles ?? [];
+    // filter NAV_FLAT based on NAV_SECTIONS roles
+    const allowed: typeof NAV_FLAT = [];
+    for (const section of NAV_SECTIONS) {
+      if (!hasRole(roles, section.roles)) continue;
+      for (const item of section.items) {
+        if (!hasRole(roles, item.roles)) continue;
+        const flat = NAV_FLAT.find((f) => f.to === item.to && f.section === section.title);
+        if (flat) allowed.push(flat);
+      }
+    }
+    return allowed;
+  }, [claims]);
 
   const suggestions = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (q.length < 2) return [];
-    return NAV_FLAT.filter(
+    return visibleFlat.filter(
       (i) =>
         i.label.toLowerCase().includes(q) || i.section.toLowerCase().includes(q),
     ).slice(0, 7);
-  }, [query]);
+  }, [query, visibleFlat]);
 
   return (
-    <Box
-      as="header"
-      position="sticky"
-      top={0}
-      zIndex="sticky"
-      h="64px"
-      bg="#FFFFFF"
-      borderBottom="2px solid"
-      borderColor="brand.500"
-      boxShadow="sm"
-    >
-      <Flex align="center" gap={4} px={4} h="full">
+    <>
+      <Box
+        as="header"
+        position="sticky"
+        top={0}
+        zIndex="sticky"
+        h="64px"
+        bg="#FFFFFF"
+        borderBottom="2px solid"
+        borderColor="brand.500"
+        boxShadow="sm"
+      >
+        <Flex align="center" gap={4} px={4} h="full">
         <HStack gap={3} flex="1 0 auto">
           <IconButton
             variant="ghost"
@@ -125,6 +151,18 @@ export function TopHeader({ onToggleSidebar, sidebarCollapsed }: TopHeaderProps)
           >
             {breadcrumb}
           </Text>
+          {currentUser.hospitalName && (
+            <Text
+              ml={2}
+              fontSize="sm"
+              color="gray.700"
+              fontWeight="medium"
+              display={{ base: "none", lg: "block" }}
+              data-testid="header-hospital-name"
+            >
+              {currentUser.hospitalName}
+            </Text>
+          )}
         </HStack>
 
         <Box
@@ -169,8 +207,7 @@ export function TopHeader({ onToggleSidebar, sidebarCollapsed }: TopHeaderProps)
               }}
               placeholder="Search modules, bills, patients…"
               aria-label="Global search"
-              // Inline style: the global `input:not([type=…])` rule in global.css
-              // would otherwise override Chakra's padding/radius props.
+              // Inline style: the global input:not([type=...]) rule in global.css would otherwise override Chakra's padding/radius props.
               style={{
                 height: 38,
                 paddingLeft: 38,
@@ -284,6 +321,33 @@ export function TopHeader({ onToggleSidebar, sidebarCollapsed }: TopHeaderProps)
           <UserMenu />
         </HStack>
       </Flex>
-    </Box>
+      </Box>
+      {claims?.actingAs && claims.hospitalName && (
+        <Flex
+          bg="orange.50"
+          borderTop="1px solid"
+          borderColor="orange.200"
+          px={4}
+          py={2}
+          align="center"
+          justify="space-between"
+          data-testid="acting-banner"
+        >
+          <Text fontSize="sm" color="orange.800">
+            Viewing {claims.hospitalName} as super admin
+          </Text>
+          <Button
+            size="xs"
+            variant="outline"
+            onClick={() => {
+              exitHospital();
+              navigate("/platform");
+            }}
+          >
+            Exit hospital
+          </Button>
+        </Flex>
+      )}
+    </>
   );
 }

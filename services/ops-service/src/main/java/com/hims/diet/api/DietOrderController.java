@@ -31,7 +31,7 @@ import java.util.Map;
  * no diet-produced events in KAFKA-EVENT-CATALOG.
  */
 @RestController
-@RequestMapping("/api/v1/diet-orders")
+@RequestMapping({"/api/v1/diet-orders", "/api/v1/diet/orders"})
 @Tag(name = "Diet Orders (MIG-023)",
         description = "Diet order lifecycle (raise / sign / cancel) and food item schedule lifecycle "
                 + "(order / advance / uncheck / hold / remove). Patient / admission / ward / bed / "

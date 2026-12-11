@@ -13,4 +13,10 @@ public interface UserDetailRepository extends JpaRepository<UserDetail, Long> {
     List<UserDetail> findByStatusTrueOrderByIdAsc();
 
     List<UserDetail> findByStatusTrueAndUnitIdOrderByIdAsc(Long unitId);
+
+    long countByUnitId(Long unitId);
+
+    long countByUnitIdAndStatusTrue(Long unitId);
+
+    Optional<UserDetail> findFirstByUnitIdAndStatusTrueOrderByIdAsc(Long unitId);
 }

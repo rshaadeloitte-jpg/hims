@@ -12,4 +12,6 @@ public interface CounterRepository extends JpaRepository<Counter, Long> {
     List<Counter> findByDepartmentIdAndStatusTrueOrderByIdAsc(Long departmentId);
 
     List<Counter> findByDepartmentId(Long departmentId);
+
+    List<Counter> findByDoctorIdAndStatusTrueOrderByIdAsc(Long doctorId);
 }

@@ -5,9 +5,11 @@ import com.hims.iam.api.dto.AuthDtos.LoginResponse;
 import com.hims.iam.api.dto.AuthDtos.ValidateResponse;
 import com.hims.iam.application.exceptions.InvalidCredentialsException;
 import com.hims.iam.application.exceptions.InvalidRequestException;
+import com.hims.iam.domain.model.Hospital;
 import com.hims.iam.domain.model.UserDetail;
 import com.hims.iam.domain.model.UserRole;
 import com.hims.iam.domain.model.UserRoleMaster;
+import com.hims.iam.domain.repository.HospitalRepository;
 import com.hims.iam.domain.repository.UserDetailRepository;
 import com.hims.iam.domain.repository.UserRoleMasterRepository;
 import com.hims.iam.domain.repository.UserRoleRepository;
@@ -81,6 +83,7 @@ class AuthServiceTest {
     @Test
     void login_success_issuesBearerToken() {
         when(passwordEncoder.matches("secret", "$2a$10$stored")).thenReturn(true);
+        when(jwtTokenService.issue(anyString(), anyLong(), any(), any(), any(), any(), any(), any())).thenReturn("jwt-token");
         when(jwtTokenService.issue("rsharma", 10L, List.of("staff"), 3L)).thenReturn("jwt-token");
         when(jwtTokenService.ttlSeconds()).thenReturn(1800L);
 
@@ -211,6 +214,7 @@ class AuthServiceTest {
         authService.changePassword("tok", "secret", "newpass12");
 
         when(passwordEncoder.matches("newpass12", "$2a$10$new")).thenReturn(true);
+        when(jwtTokenService.issue(anyString(), anyLong(), any(), any(), any(), any(), any(), any())).thenReturn("new-jwt");
         when(jwtTokenService.issue("rsharma", 10L, List.of("staff"), 3L)).thenReturn("new-jwt");
         when(jwtTokenService.ttlSeconds()).thenReturn(1800L);
 
@@ -290,6 +294,49 @@ class AuthServiceTest {
         ValidateResponse vr = authService.validate("tok");
         assertThat(vr.valid()).isFalse();
         assertThat(vr.reason()).isEqualTo("REVOKED");
+    }
+
+    @Test
+    void login_suspendedHospital_throwsIAM009() {
+        // setup authService with hospitalRepository
+        HospitalRepository hospitalRepository = org.mockito.Mockito.mock(HospitalRepository.class);
+        AuthService svcWithHospital = new AuthService(userRepository, userRoleRepository, roleMasterRepository,
+                hospitalRepository, jwtTokenService, revocationService, passwordEncoder);
+        when(passwordEncoder.matches("secret", "$2a$10$stored")).thenReturn(true);
+        Hospital suspended = new Hospital();
+        suspended.setId(3L);
+        suspended.setLifecycleStatus("SUSPENDED");
+        when(hospitalRepository.findById(3L)).thenReturn(Optional.of(suspended));
+
+        assertThatThrownBy(() -> svcWithHospital.login(new LoginRequest("rsharma", "secret")))
+                .isInstanceOf(InvalidCredentialsException.class)
+                .satisfies(e -> assertThat(((InvalidCredentialsException) e).getErrorCode()).isEqualTo("IAM009"));
+    }
+
+    @Test
+    void login_superadmin_suspendedHospital_notBlocked() {
+        HospitalRepository hospitalRepository = org.mockito.Mockito.mock(HospitalRepository.class);
+        // make user have superadmin role
+        UserRole grant2 = new UserRole();
+        grant2.setUserId(10L);
+        grant2.setRoleId(99L);
+        UserRoleMaster superadminRole = new UserRoleMaster();
+        superadminRole.setId(99L);
+        superadminRole.setCode("superadmin");
+        when(userRoleRepository.findByUserIdAndStatusTrue(10L)).thenReturn(List.of(grant2));
+        when(roleMasterRepository.findById(99L)).thenReturn(Optional.of(superadminRole));
+        Hospital suspended = new Hospital();
+        suspended.setId(3L);
+        suspended.setLifecycleStatus("SUSPENDED");
+        when(hospitalRepository.findById(3L)).thenReturn(Optional.of(suspended));
+        when(passwordEncoder.matches("secret", "$2a$10$stored")).thenReturn(true);
+        when(jwtTokenService.issue(anyString(), anyLong(), any(), any(), any(), any(), any(), any())).thenReturn("jwt-token");
+        when(jwtTokenService.ttlSeconds()).thenReturn(1800L);
+
+        AuthService svcWithHospital = new AuthService(userRepository, userRoleRepository, roleMasterRepository,
+                hospitalRepository, jwtTokenService, revocationService, passwordEncoder);
+        LoginResponse resp = svcWithHospital.login(new LoginRequest("rsharma", "secret"));
+        assertThat(resp.accessToken()).isEqualTo("jwt-token");
     }
 
 }

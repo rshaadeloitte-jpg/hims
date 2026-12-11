@@ -181,6 +181,7 @@ public class BillingSagaIngressService {
         // persist the header FIRST so t_charge.bill_id FK holds when lines flush
         billRepository.save(bill);
 
+        BigDecimal orderConcessionPct = optPercent(payload.get("concessionPercent"));
         List<Map<String, Object>> lines = linesOf(payload);
         List<Charge> created = new ArrayList<>();
         for (Map<String, Object> line : lines) {
@@ -191,6 +192,14 @@ public class BillingSagaIngressService {
             c.setServiceName(String.valueOf(line.get("serviceName")).trim());
             c.setRate(new BigDecimal(String.valueOf(line.get("rate")).trim()));
             c.setQty(Integer.valueOf(String.valueOf(line.get("qty")).trim()));
+            c.setDoctorSharePct(optPercent(line.get("doctorSharePercent")));
+            c.setConcessionBillPct(orderConcessionPct);
+            String itemType = line.get("itemType") == null ? null : String.valueOf(line.get("itemType")).trim().toUpperCase();
+            if ("LAB".equals(itemType)) {
+                c.setSpecialization((short) 1);
+            } else if ("RADIOLOGY".equals(itemType)) {
+                c.setSpecialization((short) 2);
+            }
             c.setStatus(true);
             c.setSynchronizedd(false);
             c.setAddedBy(AUDIT_ACTOR_ID);
@@ -339,6 +348,23 @@ public class BillingSagaIngressService {
         } catch (NumberFormatException e) {
             throw new InvalidBillingRequestException("BILL_REQ_INVALID",
                     "id field must be numeric or null: " + v);
+        }
+    }
+
+    private BigDecimal optPercent(Object v) {
+        if (v == null || String.valueOf(v).isBlank()) {
+            return BigDecimal.ZERO;
+        }
+        try {
+            BigDecimal pct = new BigDecimal(String.valueOf(v).trim());
+            if (pct.signum() < 0 || pct.compareTo(new BigDecimal("100")) > 0) {
+                throw new InvalidBillingRequestException("BILL_REQ_INVALID",
+                        "percent field must be between 0 and 100: " + v);
+            }
+            return pct;
+        } catch (NumberFormatException e) {
+            throw new InvalidBillingRequestException("BILL_REQ_INVALID",
+                    "percent field must be numeric: " + v);
         }
     }
 

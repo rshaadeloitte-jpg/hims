@@ -11,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -107,6 +108,18 @@ public class LinenRequestController {
             description = "PENDING(1) -> ACCEPTED(2) (legacy approveLinenRequest).")
     public LinenRequest approve(@PathVariable long id) {
         return service.approve(id);
+    }
+
+    @PatchMapping("/{id}/status")
+    @Operation(summary = "Transition linen request status")
+    public LinenRequest patchStatus(@PathVariable long id, @RequestBody(required = false) JsonNode body) {
+        String raw = body == null ? "" : body.path("status").asText("").trim().toUpperCase();
+        return switch (raw) {
+            case "ACCEPTED", "APPROVED", "2" -> service.approve(id);
+            case "HANDOVERED", "3" -> service.handover(id, body.path("handedOverTo").asText("Laundry"));
+            case "RECEIVED", "4" -> service.receiveMainStore(id, null);
+            default -> service.getRequest(id);
+        };
     }
 
     @PostMapping("/{id}/handover")

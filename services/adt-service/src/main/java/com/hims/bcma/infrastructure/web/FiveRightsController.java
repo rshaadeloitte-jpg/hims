@@ -51,4 +51,9 @@ public class FiveRightsController {
     public ResponseEntity<List<BcmaVerification>> byPatient(@PathVariable Long patientId) {
         return ResponseEntity.ok(service.findByPatient(patientId));
     }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<List<BcmaVerification>> byId(@PathVariable Long id) {
+        return ResponseEntity.ok(service.findByPatient(id));
+    }
 }

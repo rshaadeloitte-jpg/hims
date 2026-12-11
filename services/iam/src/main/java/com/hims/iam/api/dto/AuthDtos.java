@@ -16,7 +16,13 @@ public final class AuthDtos {
     }
 
     public record LoginResponse(String accessToken, String tokenType, long expiresInSeconds,
-                                long userId, String username, List<String> roles) {
+                                long userId, String username, List<String> roles,
+                                String fullName, Long unitId, String hospitalName, String hospitalCode, Boolean onboardingCompleted) {
+
+        public LoginResponse(String accessToken, String tokenType, long expiresInSeconds,
+                             long userId, String username, List<String> roles) {
+            this(accessToken, tokenType, expiresInSeconds, userId, username, roles, null, null, null, null, null);
+        }
     }
 
     public record LogoutRequest(String token) {
