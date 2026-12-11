@@ -6,3 +6,12 @@ spring:
       name: ${DEV_USERNAME:devops}
       password: ${DEV_PASSWORD:devops-dev-only}
       roles: DEV
+
+app:
+  abha:
+    enabled: ${ABHA_ENABLED:true}
+
+ihms:
+  sandbox:
+    enabled: ${SANDBOX_MODE:true}
+    auto-dispatch: ${SANDBOX_AUTO_DISPATCH:true}

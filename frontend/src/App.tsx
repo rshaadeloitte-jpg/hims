@@ -71,6 +71,7 @@ import { RcmNewPage } from "./features/rcm-new/RcmNewPage";
 import { FilesPage } from "./features/files/FilesPage";
 import { AasmaanPage } from "./features/aasmaan/AasmaanPage";
 import { InteropNewPage } from "./features/interop-new/InteropNewPage";
+import { SandboxIntegrationsPage } from "./features/sandbox/SandboxIntegrationsPage";
 import { AppConfigPage } from "./features/commons/AppConfig";
 import { AuditTrailPage } from "./features/commons/AuditTrail";
 import { HospitalSetupPage } from "./features/commons/HospitalSetup";
@@ -169,6 +170,7 @@ function AuthenticatedRoutes() {
           <Route path="/files" element={<FilesPage />} />
           <Route path="/aasmaan" element={<AasmaanPage />} />
           <Route path="/interop" element={<InteropNewPage />} />
+          <Route path="/integrations/sandbox" element={<SandboxIntegrationsPage />} />
           <Route path="/commons/config" element={<AppConfigPage />} />
           <Route path="/commons/audit" element={<AuditTrailPage />} />
           <Route path="/commons/hospital" element={<HospitalSetupPage />} />

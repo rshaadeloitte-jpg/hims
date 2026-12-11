@@ -41,7 +41,9 @@ public class DevSecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login",
                                 "/api/v1/auth/validate",
                                 "/api/v1/auth/otp/generate",
-                                "/api/v1/auth/otp/verify").permitAll()
+                                "/api/v1/auth/otp/verify",
+                                "/api/v1/auth/sso/mock-login").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/sso/providers").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/hospitals/register").permitAll()
                         .requestMatchers("/actuator/health/**", "/v3/api-docs/**",
                                 "/swagger-ui/**", "/swagger-ui.html", "/error").permitAll()
