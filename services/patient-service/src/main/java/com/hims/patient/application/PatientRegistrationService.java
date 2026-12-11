@@ -847,6 +847,35 @@ public class PatientRegistrationService {
         }
     }
 
+    @Transactional
+    public void deleteDocument(long patientId, long documentId) {
+        get(patientId);
+        PatientDocument doc = documentRepository.findById(documentId)
+                .orElseThrow(() -> new PatientNotFoundException("NOT_FOUND", "Document not found: " + documentId));
+        if (!Long.valueOf(patientId).equals(doc.getPatientId())) {
+            throw new InvalidPatientRequestException("BEXA003", "Document does not belong to patient " + patientId);
+        }
+        doc.setStatus(false);
+        doc.setUpdatedBy(AUDIT_ACTOR_ID);
+        doc.setUpdatedDatetime(Timestamp.from(Instant.now()));
+        documentRepository.save(doc);
+    }
+
+    @Transactional
+    public java.util.Map<String, Object> savePhoto(long patientId, String photoFileId, String photoUrl) {
+        PatientRegistration p = get(patientId);
+        String ref = (photoUrl != null && !photoUrl.isBlank()) ? photoUrl : photoFileId;
+        p.setPhotoRef(ref);
+        p.setUpdatedBy(AUDIT_ACTOR_ID);
+        p.setUpdatedDatetime(Timestamp.from(Instant.now()));
+        repository.save(p);
+        java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("patientId", patientId);
+        out.put("photoFileId", photoFileId);
+        out.put("photoUrl", ref);
+        return out;
+    }
+
     private <T> T bind(JsonNode payload, Class<T> type) {
         if (payload == null || payload.isNull() || payload.isMissingNode()) {
             throw new InvalidPatientRequestException("BEXA003", "Invalid input data !");

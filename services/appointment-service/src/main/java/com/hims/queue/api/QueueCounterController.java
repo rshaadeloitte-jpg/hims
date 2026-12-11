@@ -83,4 +83,24 @@ public class QueueCounterController {
     public Map<String, Object> cabinBoard(@PathVariable long counterId) {
         return service.cabinBoard(counterId);
     }
+
+    @GetMapping("/department/{departmentId}/tokens")
+    @Operation(summary = "List today's tokens for a department (alias for /tokens/department/{id})")
+    public List<QueueToken> departmentTokens(@PathVariable long departmentId) {
+        return service.listTokensByDepartment(departmentId);
+    }
+
+    @GetMapping("/doctor/{doctorId}/batch")
+    @Operation(summary = "Doctor batch queue (M27)")
+    public List<Map<String, Object>> doctorBatch(
+            @PathVariable long doctorId,
+            @RequestParam(required = false) String date) {
+        return service.doctorBatch(doctorId, date);
+    }
+
+    @GetMapping("/counters/{counterId}/wait-time")
+    @Operation(summary = "Estimated wait time for a counter (M27)")
+    public Map<String, Object> waitTime(@PathVariable long counterId) {
+        return service.waitTime(counterId);
+    }
 }

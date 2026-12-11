@@ -72,6 +72,13 @@ public class QueueTokenController {
         return service.markNoShow(id);
     }
 
+    @PostMapping("/{id}/call")
+    @Operation(summary = "Call a specific waiting token")
+    public QueueToken call(@PathVariable long id, @RequestBody(required = false) JsonNode body) {
+        Long counterId = (body != null && body.hasNonNull("counterId")) ? body.path("counterId").asLong() : null;
+        return service.callToken(id, counterId);
+    }
+
     @PostMapping("/{id}/complete")
     @Operation(summary = "Complete a called token (consultation done)")
     public QueueToken complete(@PathVariable long id) {

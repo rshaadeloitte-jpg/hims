@@ -56,4 +56,23 @@ public class CommonsController {
     public List<AuditLog> byActor(@PathVariable Long actorId) {
         return service.findByActor(actorId);
     }
+
+    @PostMapping("/scan-checkin")
+    public Map<String, Object> scanCheckin(@RequestBody JsonNode body) {
+        String code = body == null ? "" : body.path("code").asText(body.path("mrn").asText(body.path("barcode").asText(""))).trim();
+        if (code.isBlank()) {
+            throw new com.hims.reference.application.exceptions.InvalidMasterRequestException("BEXA003", "code/mrn/barcode is required");
+        }
+        long entityId = body.path("patientId").asLong(0L);
+        Long actorId = body.hasNonNull("actorId") ? body.path("actorId").asLong() : 1L;
+        String actorUsername = body.path("actorUsername").asText("kiosk-scanner");
+        service.record("PATIENT_SCAN_CHECKIN", entityId, "CHECKIN", actorId, actorUsername,
+                Map.of("scannedCode", code, "unitId", body.path("unitId").asText("")));
+        java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("checkedIn", true);
+        out.put("scannedCode", code);
+        out.put("patientId", entityId);
+        out.put("checkedInAt", java.time.Instant.now().toString());
+        return out;
+    }
 }

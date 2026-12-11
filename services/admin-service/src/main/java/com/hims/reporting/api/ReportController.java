@@ -2,8 +2,10 @@ package com.hims.reporting.api;
 
 import com.hims.reporting.application.EventIngressService;
 import com.hims.reporting.application.ReportEngineService;
+import com.hims.reporting.application.SpecializedReportsService;
 import com.hims.reporting.domain.model.ReportExecution;
 import com.hims.reporting.domain.model.ReportMaster;
+import org.springframework.beans.factory.annotation.Autowired;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
@@ -33,10 +35,19 @@ public class ReportController {
 
     private final ReportEngineService engine;
     private final EventIngressService ingressService;
+    private final SpecializedReportsService specializedReports;
 
-    public ReportController(ReportEngineService engine, EventIngressService ingressService) {
+    @Autowired
+    public ReportController(ReportEngineService engine,
+                            EventIngressService ingressService,
+                            @Autowired(required = false) SpecializedReportsService specializedReports) {
         this.engine = engine;
         this.ingressService = ingressService;
+        this.specializedReports = specializedReports;
+    }
+
+    public ReportController(ReportEngineService engine, EventIngressService ingressService) {
+        this(engine, ingressService, null);
     }
 
     // ------------------------------------------------------------------ reports
@@ -92,6 +103,18 @@ public class ReportController {
             @RequestParam(name = "asOf", required = false) String asOfRaw) {
         LocalDate asOf = EventIngressService.parseDateStrict(asOfRaw, "asOf");
         return engine.dashboardCounts(asOf);
+    }
+
+    @GetMapping("/dashboard/trend/{metric}")
+    @Operation(summary = "Daily dashboard trend series for a metric",
+            description = "Returns [{label, value}] for metric in patients|encounters|revenue|ot|lab|blood over window (e.g. 7d, 30d, 90d).")
+    public List<Map<String, Object>> dashboardTrend(
+            @PathVariable String metric,
+            @RequestParam(name = "window", required = false) String window) {
+        if (specializedReports == null) {
+            return List.of();
+        }
+        return specializedReports.dashboardTrend(metric, window);
     }
 
     public record CreateReportRequest(String reportCode, String title, Integer kind,

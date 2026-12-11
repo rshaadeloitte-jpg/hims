@@ -95,6 +95,41 @@ public class PrintTemplateController {
         return ResponseEntity.noContent().build();
     }
 
+    @PostMapping("/{id}/render")
+    @Operation(summary = "Render a print template with Velocity/Handlebars-compatible variables")
+    public Map<String, Object> render(@PathVariable long id, @RequestBody(required = false) Map<String, Object> variables) {
+        ReportPrintTemplate t = service.get(id);
+        return renderTemplate(t, variables);
+    }
+
+    @PostMapping("/by-code/{code}/render")
+    @Operation(summary = "Render a print template by code")
+    public Map<String, Object> renderByCode(@PathVariable String code, @RequestBody(required = false) Map<String, Object> variables) {
+        ReportPrintTemplate t = service.getByCode(code);
+        return renderTemplate(t, variables);
+    }
+
+    private static Map<String, Object> renderTemplate(ReportPrintTemplate t, Map<String, Object> vars) {
+        String content = t.getTemplateContent() == null ? "" : t.getTemplateContent();
+        if (vars != null) {
+            for (Map.Entry<String, Object> e : vars.entrySet()) {
+                String k = e.getKey();
+                String v = e.getValue() == null ? "" : String.valueOf(e.getValue());
+                content = content
+                        .replace("{{" + k + "}}", v)
+                        .replace("${" + k + "}", v)
+                        .replace("$!{" + k + "}", v)
+                        .replace("$" + k, v);
+            }
+        }
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("templateId", t.getTemplateId());
+        out.put("code", t.getCode());
+        out.put("templateType", t.getTemplateType());
+        out.put("renderedHtml", content);
+        return out;
+    }
+
     private static String str(Map<String, Object> body, String key) {
         Object v = body.get(key);
         return v == null ? null : String.valueOf(v);

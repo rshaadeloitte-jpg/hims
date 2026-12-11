@@ -80,4 +80,20 @@ public class PMRDController {
         service.deleteDocument(id);
         return ResponseEntity.noContent().build();
     }
+
+    @GetMapping("/documents/{id}/base64")
+    public ResponseEntity<Map<String, Object>> documentBase64(@PathVariable Long id) {
+        return service.getDocumentById(id)
+                .map(doc -> {
+                    Map<String, Object> out = new java.util.LinkedHashMap<>();
+                    out.put("id", doc.getId());
+                    out.put("patientId", doc.getPatientId());
+                    out.put("fileName", doc.getDocumentName());
+                    out.put("fileCategory", doc.getFileCategory());
+                    String ref = doc.getDocumentName() != null ? doc.getDocumentName() : ("doc-" + doc.getId());
+                    out.put("base64", java.util.Base64.getEncoder().encodeToString(ref.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                    return ResponseEntity.ok(out);
+                })
+                .orElse(ResponseEntity.notFound().build());
+    }
 }

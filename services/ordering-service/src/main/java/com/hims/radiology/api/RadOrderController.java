@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -90,6 +91,17 @@ public class RadOrderController {
             description = "Guard: not COMPLETED -> CANCELLED (4); 400 RAD_ILLEGAL_TRANSITION when COMPLETED. Emits nothing.")
     public RadOrderBooking cancel(@PathVariable long id) {
         return service.cancel(id);
+    }
+
+    @PatchMapping("/{id}/status")
+    @Operation(summary = "Update rad order status (IN_PROGRESS / CANCELLED)")
+    public RadOrderBooking patchStatus(@PathVariable long id, @RequestBody Map<String, Object> body) {
+        String raw = body == null || body.get("status") == null ? "" : String.valueOf(body.get("status")).trim().toUpperCase();
+        return switch (raw) {
+            case "IN_PROGRESS", "2" -> service.start(id);
+            case "CANCELLED", "4" -> service.cancel(id);
+            default -> service.get(id);
+        };
     }
 
     // ------------------------------------------------------------------ helpers

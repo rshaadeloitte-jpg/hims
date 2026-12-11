@@ -82,22 +82,38 @@ public class PMRDService {
     }
 
     public JsyFormData saveJsyForm(Map<String, Object> payload) {
-        JsyFormData f = new JsyFormData();
-        Object ft = payload.get("formType");
-        f.setFormType(ft == null ? null : String.valueOf(ft));
+        if (payload == null) {
+            throw new IllegalArgumentException("JSY form payload is required");
+        }
+        String formType = payload.get("formType") == null ? "" : String.valueOf(payload.get("formType")).trim().toUpperCase(Locale.ROOT);
+        if (!Set.of("J1", "J2", "J3", "H-FORM", "H_FORM", "H").contains(formType)) {
+            throw new IllegalArgumentException("formType must be one of J1, J2, J3, H-FORM");
+        }
         Object pid = payload.get("patientId");
-        if (pid != null) {
-            if (pid instanceof Number) f.setPatientId(((Number) pid).longValue());
-            else f.setPatientId(Long.parseLong(String.valueOf(pid)));
+        if (pid == null) {
+            throw new IllegalArgumentException("patientId is required for JSY form submission");
         }
         Object bn = payload.get("beneficiaryName");
-        f.setBeneficiaryName(bn == null ? null : String.valueOf(bn));
-        Object amt = payload.get("amount");
-        if (amt != null) {
-            f.setAmount(new BigDecimal(String.valueOf(amt)));
+        if (bn == null || String.valueOf(bn).isBlank()) {
+            throw new IllegalArgumentException("beneficiaryName is required for JSY form submission");
         }
+        BigDecimal amount = null;
+        Object amt = payload.get("amount");
+        if (amt != null && !String.valueOf(amt).isBlank()) {
+            amount = new BigDecimal(String.valueOf(amt).trim());
+            if (amount.signum() < 0 || amount.compareTo(new BigDecimal("10000")) > 0) {
+                throw new IllegalArgumentException("JSY statutory benefit amount must be between 0 and 10000");
+            }
+        }
+
+        JsyFormData f = new JsyFormData();
+        f.setFormType(formType);
+        if (pid instanceof Number) f.setPatientId(((Number) pid).longValue());
+        else f.setPatientId(Long.parseLong(String.valueOf(pid)));
+        f.setBeneficiaryName(String.valueOf(bn).trim());
+        f.setAmount(amount);
         Object sd = payload.get("submittedDate");
-        f.setSubmittedDate(sd == null ? null : String.valueOf(sd));
+        f.setSubmittedDate(sd == null ? java.time.LocalDate.now().toString() : String.valueOf(sd));
         f.setStatus("SUBMITTED");
         try {
             f.setFormData(mapper.writeValueAsString(payload));

@@ -10,7 +10,7 @@ import java.sql.Timestamp;
 import java.util.List;
 
 @RestController
-@RequestMapping("/ot/anesthesia")
+@RequestMapping({"/ot/anesthesia", "/api/ot/anesthesia", "/api/v1/ot/anesthesia"})
 public class AnesthesiaRecordController {
 
     private final AnesthesiaRecordService service;
