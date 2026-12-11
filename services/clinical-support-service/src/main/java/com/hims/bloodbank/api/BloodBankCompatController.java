@@ -121,4 +121,31 @@ public class BloodBankCompatController {
             default -> opsService.getIndent(id);
         };
     }
+
+    @GetMapping("/blood/eraktkosh/availability")
+    public Map<String, Object> eraktkoshAvailability(@RequestParam(required = false) String district) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("sandbox", true);
+        out.put("portal", "e-Raktkosh SANDBOX");
+        out.put("district", district == null || district.isBlank() ? "Jaipur" : district.trim());
+        out.put("localHospitalStock", stockSummary());
+        out.put("networkCenters", List.of(
+                Map.of("code", "RJ-JAI-001", "name", "SMS Hospital Blood Centre", "units", Map.of("O+", 34, "A+", 22, "B+", 28, "AB+", 12, "O-", 6)),
+                Map.of("code", "RJ-JAI-002", "name", "Jaipuria Hospital Blood Bank", "units", Map.of("O+", 18, "A+", 14, "B+", 19, "AB+", 7, "O-", 3))
+        ));
+        out.put("syncedAt", java.time.Instant.now().toString());
+        return out;
+    }
+
+    @PostMapping("/blood/eraktkosh/sync")
+    public Map<String, Object> eraktkoshSync() {
+        List<Map<String, Object>> local = stockSummary();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("sandbox", true);
+        out.put("syncId", "ERKT-SBX-" + System.currentTimeMillis());
+        out.put("groupsPushed", local.size());
+        out.put("status", "SYNCED");
+        out.put("syncedAt", java.time.Instant.now().toString());
+        return out;
+    }
 }

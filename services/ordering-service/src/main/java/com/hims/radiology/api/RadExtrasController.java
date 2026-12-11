@@ -73,4 +73,37 @@ public RadOrderDetail reschedule(@PathVariable long orderId, @PathVariable long 
     }
     @GetMapping("/templates/{id}")
     public RadTemplate getTemplate(@PathVariable long id) { return templateService.get(id); }
+
+    @GetMapping("/orders/{orderId}/pacs-viewer")
+    public java.util.Map<String, Object> pacsViewer(@PathVariable long orderId) {
+        String acc = "ACC-RAD-" + String.format("%06d", orderId);
+        String studyUid = "1.2.826.0.1.3680043.8.498." + (100000 + (orderId % 899999));
+        java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("sandbox", true);
+        out.put("orderId", orderId);
+        out.put("accessionNo", acc);
+        out.put("studyInstanceUid", studyUid);
+        out.put("aeTitle", "IHMS_PACS_SBX");
+        out.put("viewerUrl", "/api/v1/sandbox/pacs/studies/" + acc + "/viewer");
+        out.put("wadoRsUrl", "http://orthanc-sandbox.ihms.local:8042/dicom-web/studies/" + studyUid);
+        out.put("seriesCount", 2);
+        out.put("instanceCount", 36);
+        out.put("status", "AVAILABLE");
+        return out;
+    }
+
+    @GetMapping("/pacs/worklist")
+    public java.util.Map<String, Object> pacsWorklist(@RequestParam(required = false) String modality) {
+        java.util.List<java.util.Map<String, Object>> studies = studyRepo == null ? java.util.List.of()
+                : studyRepo.findByStatusTrueOrderByItemNameAsc().stream()
+                    .filter(s -> modality == null || modality.isBlank() || modality.equalsIgnoreCase(s.getModality()))
+                    .map(s -> java.util.Map.<String, Object>of(
+                            "studyCode", s.getItemCode(),
+                            "studyName", s.getItemName(),
+                            "modality", s.getModality() == null ? "CR" : s.getModality(),
+                            "aeTitle", "IHMS_" + (s.getModality() == null ? "CR" : s.getModality()) + "_SBX",
+                            "status", "READY"
+                    )).toList();
+        return java.util.Map.of("sandbox", true, "aeTitle", "IHMS_PACS_SBX", "count", studies.size(), "items", studies);
+    }
 }

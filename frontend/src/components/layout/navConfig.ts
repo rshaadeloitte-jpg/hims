@@ -144,6 +144,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { to: "/reports/executions", label: "Report Runs" },
       { to: "/commons/config", label: "App Config" },
       { to: "/commons/audit", label: "Audit Trail" },
+      { to: "/integrations/sandbox", label: "Sandbox Integrations" },
       { to: "/onboarding", label: "Hospital Onboarding", roles: ["admin", "superadmin"] },
       { to: "/auth/admin", label: "User Admin", roles: ["admin", "superadmin"] },
     ],
