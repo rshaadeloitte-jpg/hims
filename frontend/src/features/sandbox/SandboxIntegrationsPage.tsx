@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { authFetch } from "../../api/authFetch";
 
 interface IntegrationInfo {
   code: string;
@@ -57,7 +56,7 @@ export function SandboxIntegrationsPage() {
   const statusQuery = useQuery<SandboxStatus>({
     queryKey: ["sandbox-status"],
     queryFn: async () => {
-      const r = await authFetch("/api/v1/sandbox/status");
+      const r = await fetch("/api/v1/sandbox/status");
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       return r.json();
     },
@@ -66,7 +65,7 @@ export function SandboxIntegrationsPage() {
   const logsQuery = useQuery<Array<Record<string, unknown>>>({
     queryKey: ["sandbox-logs"],
     queryFn: async () => {
-      const r = await authFetch("/api/v1/sandbox/notifications/log");
+      const r = await fetch("/api/v1/sandbox/notifications/log");
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       return r.json();
     },
@@ -77,7 +76,7 @@ export function SandboxIntegrationsPage() {
     setRunning(true);
     setErrorText(null);
     try {
-      const r = await authFetch(action.url, {
+      const r = await fetch(action.url, {
         method: action.method,
         headers: action.body ? { "Content-Type": "application/json" } : undefined,
         body: action.body ? JSON.stringify(action.body) : undefined,

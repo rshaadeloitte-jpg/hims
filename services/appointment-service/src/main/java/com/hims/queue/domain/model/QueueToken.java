@@ -43,6 +43,19 @@ public class QueueToken extends QueueBase {
     @Column(name = "department_id", nullable = false)
     private Long departmentId;
 
+    /** Doctor cabin queue linkage (V3): set when a token comes from an appointment check-in / walk-in. */
+    @Column(name = "doctor_id")
+    private Long doctorId;
+
+    @Column(name = "appointment_id")
+    private Long appointmentId;
+
+    @Column(name = "encounter_id")
+    private Long encounterId;
+
+    @Column(name = "cabin")
+    private String cabin;
+
     @Column(name = "counter_id")
     private Long counterId;
 
@@ -85,6 +98,14 @@ public class QueueToken extends QueueBase {
     public void setVisitRef(String visitRef) { this.visitRef = visitRef; }
     public Long getDepartmentId() { return departmentId; }
     public void setDepartmentId(Long departmentId) { this.departmentId = departmentId; }
+    public Long getDoctorId() { return doctorId; }
+    public void setDoctorId(Long doctorId) { this.doctorId = doctorId; }
+    public Long getAppointmentId() { return appointmentId; }
+    public void setAppointmentId(Long appointmentId) { this.appointmentId = appointmentId; }
+    public Long getEncounterId() { return encounterId; }
+    public void setEncounterId(Long encounterId) { this.encounterId = encounterId; }
+    public String getCabin() { return cabin; }
+    public void setCabin(String cabin) { this.cabin = cabin; }
     public Long getCounterId() { return counterId; }
     public void setCounterId(Long counterId) { this.counterId = counterId; }
     public Short getPriority() { return priority; }

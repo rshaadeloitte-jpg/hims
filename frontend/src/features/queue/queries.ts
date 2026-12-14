@@ -78,6 +78,10 @@ export interface DoctorBatchItem {
   tokenNo: number;
   patientId: number;
   patientName?: string;
+  doctorId?: number;
+  appointmentId?: number;
+  encounterId?: number;
+  cabin?: string;
   priority: "NORMAL" | "EMERGENCY";
   status: number;
   createdAt: string;
@@ -291,6 +295,19 @@ export function useDoctorBatch(doctorId: number) {
     queryFn: () => queueJson<DoctorBatchItem[]>(`${QUEUE_BASE}/api/v1/queue/doctor/${doctorId}/batch`),
     enabled: doctorId > 0,
     refetchInterval: 5000,
+  });
+}
+
+/** Legacy assignNextPatientToDoctor: call the next waiting patient in this doctor's cabin queue. */
+export function useCallNextForDoctor(doctorId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      queueJson<QueueToken>(`${QUEUE_BASE}/api/v1/queue/doctor/${doctorId}/call-next`, { method: "POST" }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["queue"] });
+      void qc.invalidateQueries({ queryKey: ["opd", "doctor-queue"] });
+    },
   });
 }
 

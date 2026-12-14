@@ -44,6 +44,12 @@ import java.util.Map;
  *
  * REST-only: no queue-produced events in KAFKA-EVENT-CATALOG phase 1.
  *
+ * Appointment stitch (legacy PatientServiceHelper.save*PatientToDoctorQueue):
+ *   check-in and walk-in create the encounter AND a WAITING token linked to
+ *   appointment/encounter/doctor/cabin ({@link #ensureTokenForVisit}), so the
+ *   patient is visible in the doctor's cabin queue without a manual token
+ *   issue. Encounter completion/cancel/no-show closes the token.
+ *
  * Deferred cross-domain integrations:
  *   - getLastVisitStatus split-brain read (UNKNOWN-026) — appointment/encounter domain
  *   - questionnaire attach (QuestionAnswerDto), patient photo, doctor batch slots
@@ -113,6 +119,94 @@ public class QueueService {
                 saved.getId(), saved.getTokenNo(), saved.getPatientId(), saved.getDepartmentId(),
                 saved.getPriority() == QueueToken.PRIORITY_EMERGENCY);
         return saved;
+    }
+
+    /**
+     * Stitch an appointment visit into the doctor cabin queue (legacy
+     * saveAppointmentPatientToDoctorQueue / savePatientToDoctorQueue).
+     * Joins the caller's transaction (encounter creation) so a rollback never
+     * leaves a token without a visit. Idempotent per encounter/appointment:
+     * a repeat check-in returns the existing token.
+     */
+    @Transactional
+    public QueueToken ensureTokenForVisit(Long patientId, Long doctorId, Long departmentId, Long unitId,
+                                          String cabin, Long appointmentId, Long encounterId, short priority) {
+        if (encounterId != null) {
+            var existing = tokenRepository.findByEncounterId(encounterId);
+            if (existing.isPresent()) return existing.get();
+        }
+        if (appointmentId != null) {
+            var existing = tokenRepository.findByAppointmentId(appointmentId);
+            if (existing.isPresent()) return existing.get();
+        }
+        if (patientId == null || departmentId == null) {
+            throw new InvalidQueueRequestException("BEXA003",
+                    "patientId and departmentId are required to queue a visit (legacy QUE007)");
+        }
+        QueueToken t = new QueueToken();
+        t.setId(nextId("queue_token_seq"));
+        LocalDate today = LocalDate.now(ZoneId.systemDefault());
+        t.setQueueDate(today);
+        t.setTokenNo(nextDailyNo(today));
+        t.setPatientId(patientId);
+        t.setDoctorId(doctorId);
+        t.setDepartmentId(departmentId);
+        t.setUnitId(unitId);
+        t.setCabin(cabin);
+        t.setAppointmentId(appointmentId);
+        t.setEncounterId(encounterId);
+        t.setPriority(priority);
+        t.setQueueStatus(QueueToken.WAITING);
+        t.setStatus(true);
+        t.setSynchronizedd(false);
+        t.setAddedBy(AUDIT_ACTOR_ID);
+        t.setAddedDatetime(Timestamp.from(Instant.now()));
+        QueueToken saved = tokenRepository.save(t);
+        log.info("Visit queued: token {} patient={} doctor={} cabin={} appt={}",
+                saved.getTokenNo(), patientId, doctorId, cabin, appointmentId);
+        return saved;
+    }
+
+    /** Close the visit's token (consultation done / cancelled / no-show). No-op when none exists. */
+    @Transactional
+    public void closeTokenForEncounter(Long encounterId, short terminalStatus) {
+        if (encounterId == null) return;
+        tokenRepository.findByEncounterId(encounterId)
+                .ifPresent(t -> closeToken(t, terminalStatus));
+    }
+
+    /** Close the appointment's token. No-op when the visit was never queued. */
+    @Transactional
+    public void closeTokenForAppointment(Long appointmentId, short terminalStatus) {
+        if (appointmentId == null) return;
+        tokenRepository.findByAppointmentId(appointmentId)
+                .ifPresent(t -> closeToken(t, terminalStatus));
+    }
+
+    private void closeToken(QueueToken t, short terminalStatus) {
+        if (!Boolean.TRUE.equals(t.getStatus()) || t.isTerminal()) return;
+        t.setQueueStatus(terminalStatus);
+        t.setCompletedAt(Timestamp.from(Instant.now()));
+        t.setUpdatedBy(AUDIT_ACTOR_ID);
+        tokenRepository.save(t);
+    }
+
+    /** Call the next waiting token for a doctor's cabin (legacy assignNextPatientToDoctor). */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public QueueToken callNextForDoctor(long doctorId) {
+        List<QueueToken> next = tokenRepository.findNextByDoctor(
+                LocalDate.now(ZoneId.systemDefault()), doctorId, QueueToken.WAITING, PageRequest.of(0, 1));
+        if (next.isEmpty()) {
+            throw new InvalidQueueRequestException("BEXA003", "Queue empty for doctor " + doctorId);
+        }
+        QueueToken t = next.getFirst();
+        t.setQueueStatus(QueueToken.CALLED);
+        Timestamp now = Timestamp.from(Instant.now());
+        t.setCalledAt(now);
+        t.setUpdatedBy(AUDIT_ACTOR_ID);
+        t.setUpdatedDatetime(now);
+        log.info("Token {} called for doctor {}", t.getTokenNo(), doctorId);
+        return tokenRepository.save(t);
     }
 
     // -------------------------------------------------------------- call next
@@ -316,13 +410,20 @@ public class QueueService {
         }
         List<QueueToken> allToday = tokenRepository.findByQueueDateAndStatusTrueOrderByIdAsc(date);
         return allToday.stream()
-                .filter(t -> (t.getCounterId() != null && counterIds.contains(t.getCounterId()))
+                // Cabin-queue tokens carry doctor_id directly (check-in/walk-in stitch);
+                // counter/department match keeps manually issued tokens visible too.
+                .filter(t -> (t.getDoctorId() != null && t.getDoctorId() == doctorId)
+                        || (t.getCounterId() != null && counterIds.contains(t.getCounterId()))
                         || (t.getDepartmentId() != null && deptIds.contains(t.getDepartmentId())))
                 .map(t -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("tokenId", t.getId());
                     m.put("tokenNo", t.getTokenNo());
                     m.put("patientId", t.getPatientId());
+                    m.put("doctorId", t.getDoctorId());
+                    m.put("appointmentId", t.getAppointmentId());
+                    m.put("encounterId", t.getEncounterId());
+                    m.put("cabin", t.getCabin());
                     m.put("counterId", t.getCounterId());
                     m.put("departmentId", t.getDepartmentId());
                     m.put("priority", t.getPriority() != null && t.getPriority() == QueueToken.PRIORITY_EMERGENCY ? "EMERGENCY" : "NORMAL");
@@ -444,6 +545,10 @@ public class QueueService {
         m.put("id", t.getId());
         m.put("tokenNo", t.getTokenNo());
         m.put("patientId", t.getPatientId());
+        m.put("doctorId", t.getDoctorId());
+        m.put("appointmentId", t.getAppointmentId());
+        m.put("encounterId", t.getEncounterId());
+        m.put("cabin", t.getCabin());
         m.put("departmentId", t.getDepartmentId());
         m.put("counterId", t.getCounterId());
         m.put("priority", t.getPriority());

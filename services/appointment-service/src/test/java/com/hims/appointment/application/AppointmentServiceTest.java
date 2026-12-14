@@ -49,6 +49,7 @@ class AppointmentServiceTest {
     private AppointmentRepository appointments;
     private OutboxService outbox;
     private SequenceGateway sequences;
+    private EncounterService encounters;
     private AppointmentService service;
 
     private final AtomicLong ids = new AtomicLong(100);
@@ -61,7 +62,8 @@ class AppointmentServiceTest {
         outbox = mock(OutboxService.class);
         sequences = mock(SequenceGateway.class);
         when(sequences.next(anyString())).thenAnswer(inv -> ids.incrementAndGet());
-        service = new AppointmentService(schedules, slots, appointments, outbox, sequences);
+        encounters = mock(EncounterService.class);
+        service = new AppointmentService(schedules, slots, appointments, outbox, sequences, encounters);
     }
 
     private DoctorSchedule schedule(short dow) {
@@ -355,5 +357,59 @@ class AppointmentServiceTest {
         List<DoctorSchedule> result = service.listSchedules(5L, 2L);
         assertThat(result).containsExactly(s);
         verify(schedules).findByDoctorIdAndDepartmentIdAndStatusTrue(5L, 2L);
+    }
+
+    // --------------------------------------------------------------- walk-in (cabin queue stitch)
+
+    private void stubWalkinEncounter() {
+        when(encounters.createWalkinEncounter(any(Appointment.class))).thenAnswer(inv -> {
+            Appointment a = inv.getArgument(0);
+            a.setTokenNo(42);
+            a.setEncounterId(99L);
+            return mock(com.hims.appointment.domain.model.Encounter.class);
+        });
+        when(appointments.save(any(Appointment.class))).thenAnswer(inv -> inv.getArgument(0));
+    }
+
+    @Test
+    void walkIn_defaultsDeptCabinScheduleFromTodaysClinic_andQueuesViaEncounter() {
+        DoctorSchedule today = schedule((short) LocalDate.now().getDayOfWeek().getValue());
+        today.setCabin("Cabin 3A");
+        when(schedules.findByDoctorIdAndStatusTrue(11L)).thenReturn(List.of(today));
+        stubWalkinEncounter();
+
+        Appointment saved = service.walkIn(501L, 11L, null, null, "WALK_IN", null);
+
+        assertThat(saved.getStatusEnum()).isEqualTo(AppointmentStatus.CHECKED_IN);
+        assertThat(saved.getVisitType()).isEqualTo("WALK_IN");
+        assertThat(saved.getDepartmentId()).isEqualTo(5L);       // from today's schedule
+        assertThat(saved.getCabin()).isEqualTo("Cabin 3A");      // from today's schedule
+        assertThat(saved.getScheduleId()).isEqualTo(3L);
+        assertThat(saved.getTokenNo()).isEqualTo(42);            // daily queue token on the slip
+        assertThat(saved.getEncounterId()).isEqualTo(99L);
+        verify(encounters).createWalkinEncounter(any(Appointment.class));
+    }
+
+    @Test
+    void walkIn_explicitDeptAndCabin_withoutSchedule_keepsScheduleNull() {
+        when(schedules.findByDoctorIdAndStatusTrue(11L)).thenReturn(List.of());
+        stubWalkinEncounter();
+
+        Appointment saved = service.walkIn(501L, 11L, 8L, 2L, "EMERGENCY", "Cabin 9");
+
+        assertThat(saved.getVisitType()).isEqualTo("EMERGENCY");
+        assertThat(saved.getDepartmentId()).isEqualTo(8L);
+        assertThat(saved.getCabin()).isEqualTo("Cabin 9");
+        assertThat(saved.getScheduleId()).isNull();
+        assertThat(saved.getUnitId()).isEqualTo(2L);
+    }
+
+    @Test
+    void walkIn_withoutDeptOrScheduleToday_bexa003() {
+        when(schedules.findByDoctorIdAndStatusTrue(11L)).thenReturn(List.of());
+        assertThatThrownBy(() -> service.walkIn(501L, 11L, null, null, "WALK_IN", null))
+                .isInstanceOf(InvalidAppointmentRequestException.class)
+                .hasMessageContaining("departmentId");
+        verify(encounters, never()).createWalkinEncounter(any(Appointment.class));
     }
 }

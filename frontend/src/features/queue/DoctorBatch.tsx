@@ -1,4 +1,4 @@
-import { useDoctorBatch, useCallPatient, useTokenAction } from "./queries";
+import { useDoctorBatch, useCallPatient, useCallNextForDoctor, useTokenAction } from "./queries";
 import { TOKEN_STATUS } from "./zodSchema";
 import type { DoctorBatchItem } from "./queries";
 
@@ -48,6 +48,7 @@ function BatchItem({ item, index, onCall, onComplete, onNoShow }: {
  */
 export function DoctorBatch({ doctorId }: DoctorBatchProps) {
   const { data: batch = [], isLoading, isError } = useDoctorBatch(doctorId);
+  const callNextForDoctor = useCallNextForDoctor(doctorId);
   const callPatient = useCallPatient();
   const complete = useTokenAction("complete");
   const noShow = useTokenAction("no-show");
@@ -76,6 +77,13 @@ export function DoctorBatch({ doctorId }: DoctorBatchProps) {
           <h1>Doctor Batch</h1>
           <p className="muted">Doctor #{doctorId} — {batch.length} patients today</p>
         </div>
+        <button
+          className="btn btn-primary"
+          onClick={() => callNextForDoctor.mutate()}
+          disabled={callNextForDoctor.isPending || waiting === 0}
+        >
+          Call Next Patient
+        </button>
         <div className="q-dept-stats">
           <div className="q-dept-stat">
             <div className="q-dept-stat__value">{waiting}</div>

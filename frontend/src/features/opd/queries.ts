@@ -328,6 +328,10 @@ export function useWalkin() {
         method: "POST",
         body: JSON.stringify(payload),
       }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["appointments"] }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["appointments"] });
+      void qc.invalidateQueries({ queryKey: ["opd", "doctor-queue"] });
+      void qc.invalidateQueries({ queryKey: ["queue"] });
+    },
   });
 }

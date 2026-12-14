@@ -318,4 +318,97 @@ class QueueServiceTest {
         when(counterRepository.findById(99L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.cabinBoard(99L)).isInstanceOf(QueueNotFoundException.class);
     }
+
+    // ---------------------------------------------------- appointment stitch: doctor cabin queue
+
+    @Test
+    void ensureTokenForVisit_stampsDoctorDeptCabinAndLinksVisit() {
+        QueueToken t = service.ensureTokenForVisit(501L, 77L, 9L, 7L, "Cabin 3A", 1001L, 2001L,
+                QueueToken.PRIORITY_NORMAL);
+        assertThat(t.getTokenNo()).isEqualTo(1L);
+        assertThat(t.getQueueStatus()).isEqualTo(QueueToken.WAITING);
+        assertThat(t.getDoctorId()).isEqualTo(77L);
+        assertThat(t.getDepartmentId()).isEqualTo(9L);
+        assertThat(t.getCabin()).isEqualTo("Cabin 3A");
+        assertThat(t.getAppointmentId()).isEqualTo(1001L);
+        assertThat(t.getEncounterId()).isEqualTo(2001L);
+        assertThat(t.getUnitId()).isEqualTo(7L);
+    }
+
+    @Test
+    void ensureTokenForVisit_idempotentPerEncounter() {
+        QueueToken existing = waiting(41, 9, QueueToken.PRIORITY_NORMAL, 8);
+        existing.setEncounterId(2001L);
+        when(tokenRepository.findByEncounterId(2001L)).thenReturn(Optional.of(existing));
+
+        QueueToken t = service.ensureTokenForVisit(501L, 77L, 9L, 7L, "Cabin 3A", 1001L, 2001L,
+                QueueToken.PRIORITY_EMERGENCY);
+
+        assertThat(t).isSameAs(existing);
+        assertThat(t.getTokenNo()).isEqualTo(8L);
+    }
+
+    @Test
+    void ensureTokenForVisit_missingDepartmentRejected() {
+        assertThatThrownBy(() -> service.ensureTokenForVisit(501L, 77L, null, 7L, null, 1001L, 2001L,
+                QueueToken.PRIORITY_NORMAL))
+                .isInstanceOf(InvalidQueueRequestException.class)
+                .hasMessageContaining("departmentId");
+    }
+
+    @Test
+    void callNextForDoctor_emergencyFirstThenCalled() {
+        QueueToken emergency = waiting(51, 9, QueueToken.PRIORITY_EMERGENCY, 3);
+        emergency.setDoctorId(77L);
+        when(tokenRepository.findNextByDoctor(eq(TODAY), eq(77L), eq(QueueToken.WAITING), any(Pageable.class)))
+                .thenReturn(List.of(emergency));
+
+        QueueToken called = service.callNextForDoctor(77L);
+
+        assertThat(called.getId()).isEqualTo(51L);
+        assertThat(called.getQueueStatus()).isEqualTo(QueueToken.CALLED);
+        assertThat(called.getCalledAt()).isNotNull();
+    }
+
+    @Test
+    void callNextForDoctor_emptyQueueRejected() {
+        when(tokenRepository.findNextByDoctor(eq(TODAY), eq(77L), eq(QueueToken.WAITING), any(Pageable.class)))
+                .thenReturn(List.of());
+        assertThatThrownBy(() -> service.callNextForDoctor(77L))
+                .isInstanceOf(InvalidQueueRequestException.class)
+                .hasMessageContaining("empty");
+    }
+
+    @Test
+    void doctorBatch_includesCabinTokensByDoctorId_withoutCounters() {
+        QueueToken cabin = waiting(61, 9, QueueToken.PRIORITY_NORMAL, 5);
+        cabin.setDoctorId(77L);
+        cabin.setAppointmentId(1001L);
+        cabin.setEncounterId(2001L);
+        cabin.setCabin("Cabin 3A");
+        cabin.setAddedDatetime(java.sql.Timestamp.valueOf("2026-12-13 10:00:00"));
+        when(counterRepository.findByDoctorIdAndStatusTrueOrderByIdAsc(77L)).thenReturn(List.of());
+        when(tokenRepository.findByQueueDateAndStatusTrueOrderByIdAsc(TODAY)).thenReturn(List.of(cabin));
+
+        var batch = service.doctorBatch(77L, null);
+
+        assertThat(batch).hasSize(1);
+        assertThat(batch.get(0)).containsEntry("doctorId", 77L)
+                .containsEntry("appointmentId", 1001L)
+                .containsEntry("encounterId", 2001L)
+                .containsEntry("cabin", "Cabin 3A");
+    }
+
+    @Test
+    void closeTokenForEncounter_completesOpenToken_andIgnoresTerminal() {
+        QueueToken open = waiting(71, 9, QueueToken.PRIORITY_NORMAL, 9);
+        open.setEncounterId(3001L);
+        when(tokenRepository.findByEncounterId(3001L)).thenReturn(Optional.of(open));
+        service.closeTokenForEncounter(3001L, QueueToken.COMPLETED);
+        assertThat(open.getQueueStatus()).isEqualTo(QueueToken.COMPLETED);
+        assertThat(open.getCompletedAt()).isNotNull();
+
+        service.closeTokenForEncounter(3001L, QueueToken.NO_SHOW);   // terminal: no flip back
+        assertThat(open.getQueueStatus()).isEqualTo(QueueToken.COMPLETED);
+    }
 }

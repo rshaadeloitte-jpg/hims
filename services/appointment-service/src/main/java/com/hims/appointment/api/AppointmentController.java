@@ -112,8 +112,11 @@ public class AppointmentController {
 
     @PostMapping("/walkin")
     @Operation(summary = "Register a walk-in or emergency visit (M02 gap)",
-            description = "Creates an appointment without slot validation. Patient is immediately CHECKED_IN. "
-                    + "visitType: WALK_IN (default) or EMERGENCY. Requires patientId and doctorId.")
+            description = "Creates an appointment without slot validation, its encounter, and a waiting token in the "
+                    + "doctor's cabin queue (legacy savePatientToDoctorQueue; EMERGENCY jumps the queue). "
+                    + "Patient is immediately CHECKED_IN and tokenNo is the daily queue token. "
+                    + "visitType: WALK_IN (default) or EMERGENCY. Requires patientId and doctorId; "
+                    + "departmentId/cabin default from the doctor's schedule today when omitted.")
     public ResponseEntity<Appointment> walkIn(@RequestBody Map<String, Object> body) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(appointmentService.walkIn(
@@ -121,7 +124,8 @@ public class AppointmentController {
                         longOf(body, "doctorId"),
                         longOf(body, "departmentId"),
                         longOf(body, "unitId"),
-                        strOf(body, "visitType")));
+                        strOf(body, "visitType"),
+                        strOf(body, "cabin")));
     }
 
     // ------------------------------------------------------------------ helpers

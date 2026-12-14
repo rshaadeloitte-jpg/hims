@@ -98,6 +98,14 @@ public class QueueCounterController {
         return service.doctorBatch(doctorId, date);
     }
 
+    @PostMapping("/doctor/{doctorId}/call-next")
+    @Operation(summary = "Call next patient in the doctor's cabin queue",
+            description = "Legacy assignNextPatientToDoctor: EMERGENCY tokens jump ahead of NORMAL(1), FIFO by daily token number. "
+                    + "Moves the token to CALLED(2) with calledAt stamped.")
+    public QueueToken callNextForDoctor(@PathVariable long doctorId) {
+        return service.callNextForDoctor(doctorId);
+    }
+
     @GetMapping("/counters/{counterId}/wait-time")
     @Operation(summary = "Estimated wait time for a counter (M27)")
     public Map<String, Object> waitTime(@PathVariable long counterId) {

@@ -1,7 +1,8 @@
 import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, HStack } from "@chakra-ui/react";
 import { TOKEN_STATUS } from "../queue/zodSchema";
+import { useCallPatient, useTokenAction } from "../queue/queries";
 
 // ── Types ─────────────────────────────────────────────────────────────────
 export interface QueuePatient {
@@ -133,6 +134,7 @@ function useDoctorQueue(doctorId: number, date: string) {
       return res.json();
     },
     enabled: doctorId > 0 && !!date,
+    refetchInterval: 5000,
   });
 }
 
@@ -145,6 +147,15 @@ export function DoctorQueue({
   onNoShow,
 }: DoctorQueueState) {
   const { data: patients = [], isLoading, isError } = useDoctorQueue(doctorId, date);
+  const qc = useQueryClient();
+  const callMut = useCallPatient();
+  const completeMut = useTokenAction("complete");
+  const noShowMut = useTokenAction("no-show");
+  const invalidate = () => void qc.invalidateQueries({ queryKey: ["opd", "doctor-queue"] });
+  // Host pages may override the actions; by default the cabin buttons drive the queue API.
+  const handleCall = onCallPatient ?? ((id: number) => callMut.mutate(id, { onSuccess: invalidate }));
+  const handleComplete = onComplete ?? ((id: number) => completeMut.mutate(id, { onSuccess: invalidate }));
+  const handleNoShow = onNoShow ?? ((id: number) => noShowMut.mutate(id, { onSuccess: invalidate }));
 
   const columns = useMemo(() => {
     const map: Record<string, QueuePatient[]> = { waiting: [], inConsult: [], completed: [], noShow: [] };
@@ -186,9 +197,9 @@ export function DoctorQueue({
                 <PatientCard
                   key={p.tokenId}
                   patient={p}
-                  onCall={onCallPatient}
-                  onComplete={onComplete}
-                  onNoShow={onNoShow}
+                  onCall={handleCall}
+                  onComplete={handleComplete}
+                  onNoShow={handleNoShow}
                 />
               ))}
               {columns[col.key].length === 0 && (

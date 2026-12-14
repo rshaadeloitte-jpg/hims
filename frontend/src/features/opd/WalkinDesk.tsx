@@ -10,11 +10,12 @@ import type { PatientSearchHit } from "../patient/queries";
 
 /**
  * M02 Walk-in Desk (G-1). Combines patient search + walk-in check-in via
- * POST /api/v1/appointments/walkin. On success the appointment id is
- * surfaced so the front desk can hand the slip to the patient immediately.
+ * POST /api/v1/appointments/walkin. On success the queue token is surfaced
+ * on the slip and the patient is already waiting in the doctor's cabin queue.
  */
 export function WalkinDesk({ onCheckedIn }: { onCheckedIn?: (appointmentId: number) => void }) {
   const [patient, setPatient] = useState<PatientSearchHit | null>(null);
+  const [lastToken, setLastToken] = useState<number | null>(null);
   const walkin = useWalkin();
 
   const {
@@ -32,7 +33,8 @@ export function WalkinDesk({ onCheckedIn }: { onCheckedIn?: (appointmentId: numb
       ...values,
       patientId: patient?.patientId,
     };
-    const appt = (await walkin.mutateAsync(payload)) as { id: number };
+    const appt = (await walkin.mutateAsync(payload)) as { id: number; tokenNo?: number };
+    setLastToken(appt.tokenNo ?? null);
     onCheckedIn?.(appt.id);
     reset({ visitType: values.visitType, doctorId: "" as unknown as number, departmentId: "" as unknown as number });
   });
@@ -63,7 +65,16 @@ export function WalkinDesk({ onCheckedIn }: { onCheckedIn?: (appointmentId: numb
               <option value="EMERGENCY">Emergency</option>
             </HimsSelect>
           </FormField>
+          <FormField label="Cabin" error={errors.cabin?.message}>
+            <TextInput type="text" placeholder="e.g. Cabin 3A" {...register("cabin")} />
+          </FormField>
         </SimpleGrid>
+
+        {lastToken != null && (
+          <p className="text-sm text-green-700" role="status">
+            Checked in — Queue token <strong>#{lastToken}</strong>. Patient is waiting in the doctor&apos;s cabin queue.
+          </p>
+        )}
 
         {walkin.isError && (
           <p className="text-sm text-red-600">{(walkin.error as Error).message}</p>

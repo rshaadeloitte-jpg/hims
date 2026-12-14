@@ -64,17 +64,20 @@ public class AppointmentService {
     private final AppointmentRepository appointmentRepository;
     private final OutboxService outboxService;
     private final SequenceGateway sequences;
+    private final EncounterService encounterService;
 
     public AppointmentService(DoctorScheduleRepository scheduleRepository,
                               DoctorSlotRepository slotRepository,
                               AppointmentRepository appointmentRepository,
                               OutboxService outboxService,
-                              SequenceGateway sequences) {
+                              SequenceGateway sequences,
+                              EncounterService encounterService) {
         this.scheduleRepository = scheduleRepository;
         this.slotRepository = slotRepository;
         this.appointmentRepository = appointmentRepository;
         this.outboxService = outboxService;
         this.sequences = sequences;
+        this.encounterService = encounterService;
     }
 
     // ------------------------------------------------------------------ schedules
@@ -232,6 +235,7 @@ public class AppointmentService {
         stampInsert(next);
         Appointment saved = appointmentRepository.save(next);
         appointmentRepository.save(original);
+        encounterService.markQueueNoShowForAppointment(original.getId());   // old visit leaves the cabin queue
 
         Map<String, Object> payload = bookedPayload(saved);
         payload.put("rescheduledFromId", original.getId());
@@ -262,6 +266,7 @@ public class AppointmentService {
             releaseSlotClaim(a.getScheduleId(), a.getApptDate(), a.getSlotStart());
         }
         Appointment saved = stampAndSave(a);
+        encounterService.markQueueNoShowForAppointment(saved.getId());
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("appointmentId", String.valueOf(saved.getId()));
         payload.put("patientId", String.valueOf(saved.getPatientId()));
@@ -282,20 +287,26 @@ public class AppointmentService {
     public Appointment noshow(long id) {
         Appointment a = load(id);
         a.transitionTo(AppointmentStatus.NO_SHOW);
-        return stampAndSave(a);
+        Appointment saved = stampAndSave(a);
+        encounterService.markQueueNoShowForAppointment(saved.getId());
+        return saved;
     }
 
     // --------------------------------------------------------------- walk-in
 
     /**
-     * Walk-in / emergency visit (M02 gap): creates an appointment without
-     * slot validation. The patient arrives without a pre-booked slot.
-     * visitType distinguishes WALK_IN from EMERGENCY.
-     * Status starts at CHECKED_IN since the patient is already present.
+     * Walk-in / emergency visit (legacy EmergencyAndWalkinVisitServiceImpl):
+     * the patient arrives without a pre-booked slot, so we create the visit
+     * encounter immediately AND queue the patient in the doctor's cabin
+     * (legacy savePatientToDoctorQueue) — EMERGENCY jumps the queue.
+     * department/cabin/unit default from the doctor's schedule today when not
+     * supplied; schedule_id stays NULL when the doctor has no clinic today
+     * (V5). Status starts at CHECKED_IN since the patient is already present;
+     * tokenNo becomes the daily queue token printed on the slip.
      */
     @Transactional
     public Appointment walkIn(Long patientId, Long doctorId, Long departmentId,
-                              Long unitId, String visitType) {
+                              Long unitId, String visitType, String cabin) {
         if (patientId == null || doctorId == null) {
             throw new InvalidAppointmentRequestException("BEXA003",
                     "patientId and doctorId are required for walk-in");
@@ -307,31 +318,52 @@ public class AppointmentService {
         }
 
         LocalDate today = LocalDate.now();
+        DoctorSchedule todaySchedule = scheduleRepository.findByDoctorIdAndStatusTrue(doctorId).stream()
+                .filter(s -> s.getDayOfWeek() != null
+                        && s.getDayOfWeek().shortValue() == today.getDayOfWeek().getValue())
+                .findFirst().orElse(null);
+        Long deptId = departmentId != null ? departmentId
+                : (todaySchedule == null ? null : todaySchedule.getDepartmentId());
+        if (deptId == null) {
+            throw new InvalidAppointmentRequestException("BEXA003",
+                    "departmentId is required for walk-in (doctor has no schedule today)");
+        }
+        String cabinName = cabin != null && !cabin.isBlank() ? cabin
+                : (todaySchedule == null ? null : todaySchedule.getCabin());
+
         Appointment a = new Appointment();
         a.setId(sequences.next("ihms_appointment.appointment_seq"));
         a.setPatientId(patientId);
         a.setDoctorId(doctorId);
-        a.setDepartmentId(departmentId);
-        a.setUnitId(unitId);
+        a.setScheduleId(todaySchedule == null ? null : todaySchedule.getId());
+        a.setDepartmentId(deptId);
+        a.setClinicId(todaySchedule == null ? null : todaySchedule.getClinicId());
+        a.setUnitId(unitId != null ? unitId : (todaySchedule == null ? null : todaySchedule.getUnitId()));
+        a.setCabin(cabinName);
         a.setApptDate(today);
         LocalTime now = LocalTime.now().withSecond(0).withNano(0);
         a.setSlotStart(now);
         a.setSlotEnd(now.plusMinutes(15));
-        a.setTokenNo(0);
+        a.setTokenNo(0);   // replaced by the queue token number below (CHECK token_no > 0)
         a.setApptStatus(AppointmentStatus.CHECKED_IN.code());
         a.setVisitType(vType);
         a.setStatus(true);
         a.setSynchronizedd(false);
         stampInsert(a);
+
+        // Encounter + doctor cabin queue token (same transaction). This also
+        // sets a.encounterId and a.tokenNo = queue token number.
+        encounterService.createWalkinEncounter(a);
         Appointment saved = appointmentRepository.save(a);
+        appointmentRepository.flush();   // encounter.appointment_id FK: parent row must exist first
 
         Map<String, Object> payload = bookedPayload(saved);
         payload.put("visitType", vType);
         outboxService.append(EVENT_APPOINTMENT_BOOKED, "appointment", saved.getId(),
                 partitionKeyPatient(saved), toJson(payload),
                 "appointment-walkin:" + saved.getId());
-        log.info("{} visit created id={} patient={} doctor={}",
-                vType, saved.getId(), patientId, doctorId);
+        log.info("{} visit created id={} patient={} doctor={} queueToken={}",
+                vType, saved.getId(), patientId, doctorId, saved.getTokenNo());
         return saved;
     }
 

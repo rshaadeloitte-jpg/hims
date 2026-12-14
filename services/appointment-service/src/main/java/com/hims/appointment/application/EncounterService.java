@@ -10,6 +10,8 @@ import com.hims.appointment.domain.repository.EncounterRepository;
 import com.hims.appointment.infrastructure.outbox.OutboxService;
 import com.hims.appointment.infrastructure.persistence.DailyCounterDao;
 import com.hims.appointment.infrastructure.persistence.SequenceGateway;
+import com.hims.queue.application.QueueService;
+import com.hims.queue.domain.model.QueueToken;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -35,7 +37,10 @@ import java.util.Map;
  *
  * Token & OPD queue linkage: encounter_no comes from the atomic daily counter
  * (per date+unit) and the E-02 payload carries opdNo/token exactly as the
- * KAFKA-EVENT-CATALOG defines for queue-service compatibility.
+ * KAFKA-EVENT-CATALOG defines for queue-service compatibility. Every encounter
+ * creation also queues the patient for the doctor's cabin (legacy
+ * save*PatientToDoctorQueue): check-in of a booked appointment and walk-in
+ * registration both land a WAITING token via {@link QueueService}.
  */
 @Service
 public class EncounterService {
@@ -47,23 +52,27 @@ public class EncounterService {
     private final OutboxService outboxService;
     private final SequenceGateway sequences;
     private final DailyCounterDao dailyCounter;
+    private final QueueService queueService;
 
     public EncounterService(EncounterRepository encounterRepository,
                             AppointmentRepository appointmentRepository,
                             OutboxService outboxService,
                             SequenceGateway sequences,
-                            DailyCounterDao dailyCounter) {
+                            DailyCounterDao dailyCounter,
+                            QueueService queueService) {
         this.encounterRepository = encounterRepository;
         this.appointmentRepository = appointmentRepository;
         this.outboxService = outboxService;
         this.sequences = sequences;
         this.dailyCounter = dailyCounter;
+        this.queueService = queueService;
     }
 
     /**
-     * Check-in: creates the encounter (daily-counter OPD number), moves the
-     * appointment BOOKED -&gt; CHECKED_IN, appends E-02 EncounterCreated to the
-     * outbox in the SAME transaction.
+     * Check-in: creates the encounter (daily-counter OPD number), queues the
+     * patient in the doctor's cabin, moves the appointment BOOKED -&gt;
+     * CHECKED_IN, appends E-02 EncounterCreated to the outbox in the SAME
+     * transaction.
      */
     @Transactional
     public Encounter checkIn(long appointmentId) {
@@ -75,6 +84,71 @@ public class EncounterService {
             throw new InvalidAppointmentRequestException("APPT_ILLEGAL_TRANSITION",
                     "checkin requires status BOOKED, current=" + a.getStatusEnum());
         }
+        CreatedVisit created = createEncounter(a, QueueToken.PRIORITY_NORMAL);
+        Encounter saved = created.encounter();
+
+        // Forward-only state machine move (BOOKED -> CHECKED_IN).
+        a.transitionTo(com.hims.appointment.domain.model.AppointmentStatus.CHECKED_IN);
+        a.setEncounterId(saved.getId());
+        a.setUpdatedBy(AppointmentService.AUDIT_ACTOR_ID);
+        a.setUpdatedDatetime(Timestamp.from(Instant.now()));
+        appointmentRepository.save(a);
+
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("encounterId", String.valueOf(saved.getId()));
+        payload.put("patientId", String.valueOf(saved.getPatientId()));
+        payload.put("unitId", saved.getUnitId() == null ? null : String.valueOf(saved.getUnitId()));
+        payload.put("doctorId", String.valueOf(saved.getDoctorId()));
+        payload.put("deptId", saved.getDepartmentId() == null ? null : String.valueOf(saved.getDepartmentId()));
+        payload.put("visitMark", null);
+        payload.put("appointmentType", "OPD_APPOINTMENT");
+        // Token & OPD queue linkage: legacy-named key kept for queue/kiosk consumers.
+        payload.put("opdNo/token", String.valueOf(saved.getTokenNo()));
+        payload.put("tokenNo", saved.getTokenNo());
+        payload.put("queueTokenNo", created.queueToken() == null ? null : created.queueToken().getTokenNo());
+        payload.put("encounterNo", saved.getEncounterNo());
+        payload.put("visitstatus2", saved.getVisitstatus2());
+        payload.put("clinicId", saved.getClinicId() == null ? null : String.valueOf(saved.getClinicId()));
+        outboxService.append(AppointmentService.EVENT_ENCOUNTER_CREATED, "encounter", saved.getId(),
+                String.valueOf(saved.getPatientId()), AppointmentService.toJson(payload),
+                "encounter-created:" + saved.getId());
+        log.info("Checked in appointment {} -> encounter {} (no={} token={} queueToken={})",
+                appointmentId, saved.getId(), saved.getEncounterNo(), saved.getTokenNo(),
+                created.queueToken() == null ? null : created.queueToken().getTokenNo());
+        return saved;
+    }
+
+    /**
+     * Walk-in/opd-queue entry (legacy savePatientToDoctorQueue): builds the
+     * encounter for a not-yet-saved walk-in appointment and queues the patient
+     * (EMERGENCY priority jumps the cabin queue). Sets encounterId + tokenNo
+     * (the daily queue number printed on the slip) on the appointment; the
+     * caller persists it in the same transaction.
+     */
+    @Transactional
+    public Encounter createWalkinEncounter(Appointment a) {
+        short priority = "EMERGENCY".equals(a.getVisitType())
+                ? QueueToken.PRIORITY_EMERGENCY : QueueToken.PRIORITY_NORMAL;
+        CreatedVisit created = createEncounter(a, priority);
+        a.setEncounterId(created.encounter().getId());
+        if (created.queueToken() != null) {
+            a.setTokenNo(created.queueToken().getTokenNo().intValue());
+            created.encounter().setTokenNo(a.getTokenNo());   // walk-in encounter token = queue number on the slip
+            encounterRepository.save(created.encounter());
+        }
+        return created.encounter();
+    }
+
+    /** Appointment cancelled / no-show: take the patient off the cabin queue. No-op if never queued. */
+    @Transactional
+    public void markQueueNoShowForAppointment(long appointmentId) {
+        queueService.closeTokenForAppointment(appointmentId, QueueToken.NO_SHOW);
+    }
+
+    private record CreatedVisit(Encounter encounter, QueueToken queueToken) { }
+
+    /** Shared encounter + cabin-queue token creation (same transaction as the caller). */
+    private CreatedVisit createEncounter(Appointment a, short priority) {
         LocalDate today = LocalDate.now();
         Long unitKey = a.getUnitId() == null ? 0L : a.getUnitId();
         int encounterNo = dailyCounter.nextEncounterNo(today, unitKey);
@@ -98,36 +172,15 @@ public class EncounterService {
         e.setSynchronizedd(false);
         Encounter saved = encounterRepository.save(e);
 
-        // Forward-only state machine move (BOOKED -> CHECKED_IN).
-        a.transitionTo(com.hims.appointment.domain.model.AppointmentStatus.CHECKED_IN);
-        a.setEncounterId(saved.getId());
-        a.setUpdatedBy(AppointmentService.AUDIT_ACTOR_ID);
-        a.setUpdatedDatetime(Timestamp.from(Instant.now()));
-        appointmentRepository.save(a);
-
-        Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("encounterId", String.valueOf(saved.getId()));
-        payload.put("patientId", String.valueOf(saved.getPatientId()));
-        payload.put("unitId", saved.getUnitId() == null ? null : String.valueOf(saved.getUnitId()));
-        payload.put("doctorId", String.valueOf(saved.getDoctorId()));
-        payload.put("deptId", saved.getDepartmentId() == null ? null : String.valueOf(saved.getDepartmentId()));
-        payload.put("visitMark", null);
-        payload.put("appointmentType", "OPD_APPOINTMENT");
-        // Token & OPD queue linkage: legacy-named key kept for queue/kiosk consumers.
-        payload.put("opdNo/token", String.valueOf(saved.getTokenNo()));
-        payload.put("tokenNo", saved.getTokenNo());
-        payload.put("encounterNo", saved.getEncounterNo());
-        payload.put("visitstatus2", saved.getVisitstatus2());
-        payload.put("clinicId", saved.getClinicId() == null ? null : String.valueOf(saved.getClinicId()));
-        outboxService.append(AppointmentService.EVENT_ENCOUNTER_CREATED, "encounter", saved.getId(),
-                String.valueOf(saved.getPatientId()), AppointmentService.toJson(payload),
-                "encounter-created:" + saved.getId());
-        log.info("Checked in appointment {} -> encounter {} (no={} token={})",
-                appointmentId, saved.getId(), saved.getEncounterNo(), saved.getTokenNo());
-        return saved;
+        // Doctor cabin queue (legacy save*PatientToDoctorQueue): the patient
+        // becomes visible to the doctor as a WAITING token for this visit.
+        QueueToken token = queueService.ensureTokenForVisit(
+                a.getPatientId(), a.getDoctorId(), a.getDepartmentId(), a.getUnitId(),
+                a.getCabin(), a.getId(), saved.getId(), priority);
+        return new CreatedVisit(saved, token);
     }
 
-    /** Complete consultation: closes the encounter and emits EncounterClosed. */
+    /** Complete consultation: closes the encounter and emits EncounterClosed; the cabin token completes with it. */
     @Transactional
     public Encounter completeEncounter(long appointmentId) {
         Appointment a = loadAppointment(appointmentId);
@@ -136,7 +189,7 @@ public class EncounterService {
         a.setUpdatedBy(AppointmentService.AUDIT_ACTOR_ID);
         a.setUpdatedDatetime(Timestamp.from(Instant.now()));
         appointmentRepository.save(a);
-        return close(e, AppointmentService.AUDIT_ACTOR_ID, "COMPLETED");
+        return close(e, AppointmentService.AUDIT_ACTOR_ID, "COMPLETED");   // close() completes the cabin token too
     }
 
     // ------------------------------------------------------------- split-brain ops
@@ -233,6 +286,7 @@ public class EncounterService {
                 String.valueOf(saved.getId()),   // partition key encounterId (per-patient ordering preserved via patientId-keyed events upstream)
                 AppointmentService.toJson(payload),
                 "encounter-closed:" + saved.getId());
+        queueService.closeTokenForEncounter(saved.getId(), QueueToken.COMPLETED);
         return saved;
     }
 

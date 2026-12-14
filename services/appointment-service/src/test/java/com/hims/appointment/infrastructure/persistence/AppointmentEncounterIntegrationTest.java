@@ -280,6 +280,70 @@ class AppointmentEncounterIntegrationTest {
         assertThat(counters).isEqualTo(1);
     }
 
+    // ------------------------------------------------- appointment -> doctor cabin queue stitch
+
+    @Test
+    void checkin_queuesPatientInDoctorCabin_andCompleteClosesToken() {
+        Appointment a = bookFirst();
+        Encounter e = encounters.checkIn(a.getId());
+
+        Map<String, Object> token = jdbc.queryForMap(
+                "SELECT doctor_id, department_id, appointment_id, queue_status, token_no "
+                        + "FROM ihms_queue.queue_token WHERE encounter_id=?", e.getId());
+        assertThat(((Number) token.get("doctor_id")).longValue()).isEqualTo(11L);
+        assertThat(((Number) token.get("department_id")).longValue()).isEqualTo(5L);
+        assertThat(((Number) token.get("appointment_id")).longValue()).isEqualTo(a.getId());
+        assertThat(((Number) token.get("queue_status")).intValue()).isEqualTo(1);   // WAITING
+        assertThat(((Number) token.get("token_no")).longValue()).isPositive();
+
+        encounters.completeEncounter(a.getId());
+        Integer status = jdbc.queryForObject(
+                "SELECT queue_status FROM ihms_queue.queue_token WHERE encounter_id=?", Integer.class, e.getId());
+        assertThat(status).isEqualTo(3);   // COMPLETED with the consultation
+    }
+
+    @Test
+    void walkin_createsEncounterAndCabinToken_defaultsFromTodaysSchedule() {
+        LocalDate today = LocalDate.now();
+        // doctor 22 has a clinic today (walk-in resolves dept/cabin/schedule from it)
+        appointments.createSchedule(1L, 22L, (short) today.getDayOfWeek().getValue(),
+                LocalTime.of(9, 0), LocalTime.of(12, 0), 30, 6L, 9L, "Cabin 3A");
+
+        Appointment a = appointments.walkIn(601L, 22L, null, null, "WALK_IN", null);
+
+        assertThat(a.getStatusEnum()).isEqualTo(AppointmentStatus.CHECKED_IN);
+        assertThat(a.getDepartmentId()).isEqualTo(6L);
+        assertThat(a.getCabin()).isEqualTo("Cabin 3A");
+        assertThat(a.getScheduleId()).isNotNull();
+        assertThat(a.getEncounterId()).isNotNull();
+        assertThat(a.getTokenNo()).isPositive();   // daily queue number on the slip
+
+        Integer encounterRows = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM ihms_appointment.encounter WHERE appointment_id=? AND token_no=?",
+                Integer.class, a.getId(), a.getTokenNo());
+        assertThat(encounterRows).isEqualTo(1);
+        Integer tokenRows = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM ihms_queue.queue_token WHERE appointment_id=? AND queue_status=1 AND priority=1",
+                Integer.class, a.getId());
+        assertThat(tokenRows).isEqualTo(1);
+    }
+
+    @Test
+    void walkin_withoutScheduleTodayOrDept_bexa003_andNoScheduleWithDeptIsAllowed() {
+        // doctor 44: no clinic today, explicit department -> schedule_id stays NULL (V5)
+        Appointment a = appointments.walkIn(602L, 44L, 8L, 1L, "EMERGENCY", "Cabin 9");
+        assertThat(a.getScheduleId()).isNull();
+        assertThat(a.getVisitType()).isEqualTo("EMERGENCY");
+        Integer tokenRows = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM ihms_queue.queue_token WHERE appointment_id=? AND priority=2",
+                Integer.class, a.getId());
+        assertThat(tokenRows).isEqualTo(1);   // EMERGENCY priority jumps the cabin queue
+
+        assertThatThrownBy(() -> appointments.walkIn(603L, 44L, null, null, "WALK_IN", null))
+                .isInstanceOf(com.hims.appointment.application.exceptions.InvalidAppointmentRequestException.class)
+                .hasMessageContaining("departmentId");
+    }
+
     @Test
     void splitBrain_billingThenDispense_advancesGuards_onOneAggregate() {
         Appointment a = bookFirst();

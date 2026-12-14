@@ -8,6 +8,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 public interface QueueTokenRepository extends JpaRepository<QueueToken, Long> {
 
@@ -39,6 +40,22 @@ public interface QueueTokenRepository extends JpaRepository<QueueToken, Long> {
     List<QueueToken> findByQueueDateAndStatusTrueOrderByIdAsc(LocalDate queueDate);
 
     List<QueueToken> findByQueueDateAndCounterIdAndStatusTrueOrderByIdAsc(LocalDate queueDate, Long counterId);
+
+    Optional<QueueToken> findByEncounterId(Long encounterId);
+
+    Optional<QueueToken> findByAppointmentId(Long appointmentId);
+
+    // Doctor cabin queue (legacy assignNextPatientToDoctor): EMERGENCY ahead, FIFO within priority.
+    @Query("""
+            SELECT t FROM QueueToken t
+            WHERE t.queueDate = :date AND t.doctorId = :doctorId
+              AND t.queueStatus = :queueStatus AND t.status = true
+            ORDER BY t.priority DESC, t.tokenNo ASC
+            """)
+    List<QueueToken> findNextByDoctor(@Param("date") LocalDate date,
+                                      @Param("doctorId") Long doctorId,
+                                      @Param("queueStatus") short queueStatus,
+                                      Pageable pageable);
 
     List<QueueToken> findByQueueDateAndDepartmentIdAndStatusTrueOrderByIdAsc(LocalDate queueDate, Long departmentId);
 

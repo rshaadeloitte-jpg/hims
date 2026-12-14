@@ -35,13 +35,16 @@ export function WalkInForm({
     },
   });
 
+  const [lastToken, setLastToken] = useState<number | null>(null);
+
   const onSubmit = handleSubmit(async (values) => {
     if (!kioskMode && !patient?.patientId) return;
     const payload = {
       ...values,
       patientId: kioskMode ? values.patientId : patient?.patientId,
     };
-    const appt = (await walkin.mutateAsync(payload)) as { id: number };
+    const appt = (await walkin.mutateAsync(payload)) as { id: number; tokenNo?: number };
+    setLastToken(appt.tokenNo ?? null);
     onCheckedIn?.(appt.id);
     reset({ visitType: "WALK_IN" });
     if (!kioskMode) setPatient(null);
@@ -117,7 +120,6 @@ export function WalkInForm({
             <HimsSelect {...register("visitType")}>
               <option value="WALK_IN">Walk-in</option>
               <option value="EMERGENCY">Emergency</option>
-              <option value="APPOINTMENT">Appointment</option>
             </HimsSelect>
           </FormField>
         </SimpleGrid>
@@ -133,6 +135,12 @@ export function WalkInForm({
         {walkin.isError && (
           <p className="text-sm text-red-600">
             {(walkin.error as Error).message}
+          </p>
+        )}
+
+        {lastToken != null && (
+          <p className="text-sm text-green-700" role="status">
+            Checked in — Queue token <strong>#{lastToken}</strong>. Patient is waiting in the doctor&apos;s cabin queue.
           </p>
         )}
 

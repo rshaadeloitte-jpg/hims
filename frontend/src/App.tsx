@@ -12,6 +12,7 @@ import {
 } from "./features/op";
 import { AppointmentBooking } from "./features/opd/AppointmentBooking";
 import { ConsultationDesk } from "./features/opd/ConsultationDesk";
+import { DoctorCabinQueuePage } from "./features/opd/DoctorCabinQueuePage";
 import { FollowUpListPage } from "./features/opd/FollowUpListPage";
 import { WalkinDesk } from "./features/opd/WalkinDesk";
 import { DocumentUploader } from "./features/patient/DocumentUploader";
@@ -116,6 +117,7 @@ function AuthenticatedRoutes() {
           <Route path="/m02/walkin" element={<WalkinDesk />} />
           <Route path="/m02/booking" element={<AppointmentBooking />} />
           <Route path="/m02/consult/:id" element={<ConsultationDeskRoute />} />
+          <Route path="/m02/doctor-queue" element={<DoctorCabinQueuePage />} />
           <Route path="/m02/followups" element={<FollowUpListPage />} />
           <Route path="/patients/register" element={<RegistrationForm />} />
           <Route path="/patients/:id/documents" element={<DocumentsRoute />} />
