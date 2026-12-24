@@ -22,6 +22,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
@@ -34,6 +35,8 @@ import java.util.List;
 public class AuthService {
 
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
+    static final int MAX_FAILED_LOGINS = 5;
+    static final Duration LOCK_DURATION = Duration.ofMinutes(15);
 
     private final UserDetailRepository userRepository;
     private final UserRoleRepository userRoleRepository;
@@ -76,8 +79,16 @@ public class AuthService {
         if (!Boolean.TRUE.equals(user.getStatus())) {
             throw new InvalidCredentialsException("IAM002", "Account is disabled");
         }
+        if (user.getLockedUntil() != null && user.getLockedUntil().isAfter(Instant.now())) {
+            throw new InvalidCredentialsException("IAM014", "Too many failed attempts. Try again in "
+                    + LOCK_DURATION.toMinutes() + " minutes");
+        }
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+            userRepository.recordFailedLogin(user.getId(), MAX_FAILED_LOGINS, Instant.now().plus(LOCK_DURATION));
             throw new InvalidCredentialsException("IAM001", "Invalid username or password");
+        }
+        if (user.getLockedUntil() != null || (user.getFailedAttempts() != null && user.getFailedAttempts() > 0)) {
+            userRepository.clearFailedLogins(user.getId());
         }
         return issueSession(user, rolesOf(user.getId()));
     }

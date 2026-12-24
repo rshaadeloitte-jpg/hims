@@ -7,8 +7,10 @@ import com.hims.iam.api.dto.AuthDtos.LogoutRequest;
 import com.hims.iam.api.dto.AuthDtos.ValidateRequest;
 import com.hims.iam.api.dto.AuthDtos.ValidateResponse;
 import com.hims.iam.application.AuthService;
+import com.hims.iam.infrastructure.web.PhiAccessLogFilter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -37,7 +39,8 @@ public class AuthController {
 
     @PostMapping("/login")
     @Operation(summary = "Authenticate a user and issue a JWT access token (HS256)")
-    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
+    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        http.setAttribute(PhiAccessLogFilter.LOGIN_USERNAME, request.username().trim());
         return ResponseEntity.ok(authService.login(request));
     }
 

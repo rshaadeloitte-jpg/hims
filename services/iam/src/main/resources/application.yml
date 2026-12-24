@@ -33,7 +33,7 @@ server:
 # legacy Redis session TTL (08 §2.4).
 iam:
   jwt:
-    secret: ${IAM_JWT_SECRET:dev-only-secret-key-change-me-0123456789abcdef}
+    secret: ${IAM_JWT_SECRET:}   # required, at least 32 bytes
     ttl-minutes: ${IAM_JWT_TTL_MINUTES:30}
     issuer: iam-service
 

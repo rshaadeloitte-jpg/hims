@@ -42,15 +42,21 @@ class CommonsControllerTest {
         mockMvc.perform(get("/api/v1/commons/audit/by-entity")
                         .param("entityType", "Patient")
                         .param("entityId", "7")
-                        .with(user("tester")))
+                        .with(user("tester").roles("ADMIN")))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void auditTrail_isAdminOnly() throws Exception {
+        mockMvc.perform(get("/api/v1/commons/audit/by-actor/1").with(user("tester").roles("DOCTOR")))
+                .andExpect(status().isForbidden());
     }
 
     @Test
     void byEntity_missingEntityType_returns400() throws Exception {
         mockMvc.perform(get("/api/v1/commons/audit/by-entity")
                         .param("entityId", "7")
-                        .with(user("tester")))
+                        .with(user("tester").roles("ADMIN")))
                 .andExpect(status().isBadRequest());
     }
 }

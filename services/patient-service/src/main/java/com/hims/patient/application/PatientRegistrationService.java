@@ -161,8 +161,7 @@ public class PatientRegistrationService {
 
         PatientRegistration saved = repository.save(p);
         appendEvent("PatientRegistered", saved);
-        log.info("Patient registered id={} mrno={} name={} {}",
-                saved.getId(), saved.getMrno(), saved.getFirstName(), saved.getLastName());
+        log.info("Patient registered id={}", saved.getId());
         return saved;
     }
 
@@ -668,7 +667,7 @@ public class PatientRegistrationService {
             v.setSynchronizedd(false);
             v.setAddedBy(AUDIT_ACTOR_ID);
             v.setAddedDatetime(Timestamp.from(Instant.now()));
-            log.info("Aadhaar BIOMETRIC verified patient={} aadhaar={}", patientId, aadhaarNo);
+            log.info("Aadhaar BIOMETRIC verified patient={}", patientId);
             return aadhaarVerificationRepository.save(v);
         }
 
@@ -689,7 +688,7 @@ public class PatientRegistrationService {
         v.setSynchronizedd(false);
         v.setAddedBy(AUDIT_ACTOR_ID);
         v.setAddedDatetime(Timestamp.from(Instant.now()));
-        log.info("Aadhaar OTP generated patient={} aadhaar={} expires={}", patientId, aadhaarNo, expires);
+        log.info("Aadhaar OTP generated patient={} expires={}", patientId, expires);
         return aadhaarVerificationRepository.save(v);
     }
 

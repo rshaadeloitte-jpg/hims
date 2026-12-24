@@ -250,6 +250,24 @@ const specialization: EntityMeta = {
   ],
 };
 
+/** Complaint master (ComplaintMaster.java). Shared by all units. */
+const complaintMaster: EntityMeta = {
+  name: "complaintmaster",
+  label: "Complaint",
+  idField: "id",
+  searchFields: ["code", "description", "icdcode"],
+  allowedFilters: ["status", "specializationid"],
+  fields: [
+    idField,
+    { name: "code", label: "Code", type: "text", required: true, listable: true },
+    { name: "description", label: "Description", type: "text", required: true, listable: true },
+    { name: "icdcode", label: "ICD-10 Symptom Code", type: "text", listable: true },
+    { name: "specializationid", label: "Specialization ID", type: "number" },
+    statusField,
+    addedDatetimeField,
+  ],
+};
+
 /** Facility Location master (FacilityLocation.java). Unit-scoped. */
 const facilityLocation: EntityMeta = {
   name: "facility-location",
@@ -414,6 +432,7 @@ export const ENTITY_METADATA: Record<string, EntityMeta> = {
   [geoDistrict.name]: geoDistrict,
   [geoCity.name]: geoCity,
   [geoArea.name]: geoArea,
+  [complaintMaster.name]: complaintMaster,
 };
 
 /** Metadata for a registry entity; falls back to a generic text-only model. */

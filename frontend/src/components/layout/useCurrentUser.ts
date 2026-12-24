@@ -115,6 +115,15 @@ export function useCurrentUser(): CurrentUser {
 }
 
 export function signOut(navigate?: (path: string) => void) {
+  const token = getAccessToken();
+  if (token) {
+    // End the session on the server too; signing out must work even when this call fails.
+    void fetch("/api/v1/auth/logout", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      keepalive: true,
+    }).catch(() => undefined);
+  }
   clearSession();
   if (navigate) {
     navigate("/auth/login");

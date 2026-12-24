@@ -90,14 +90,14 @@ public class OtpService {
         c.setCreatedAt(Timestamp.from(Instant.now()));
         otpRepository.save(c);
 
-        log.info("OTP generated for identifier={} channel={} id={} (devReturn={})", idNorm, c.getChannel(), c.getId(), otpReturnInResponse);
+        log.info("OTP generated channel={} id={} (devReturn={})", c.getChannel(), c.getId(), otpReturnInResponse);
         // In prod, OTP would be sent via SMS/Email gateway (interop-service); here we return for dev/test
         String devOtp = otpReturnInResponse ? otp : null;
         return new OtpGenerateResult(c.getId(), idNorm, c.getChannel(), c.getExpiresAt(), devOtp);
     }
 
-    /** Verify OTP and issue JWT on success. */
-    @Transactional
+    /** Verify OTP and issue JWT on success. A wrong OTP must still commit its attempt count. */
+    @Transactional(noRollbackFor = InvalidCredentialsException.class)
     public LoginResponse verify(String identifier, String otp) {
         if (identifier == null || identifier.isBlank()) throw new InvalidRequestException("IAM_REQ", "identifier is required");
         if (otp == null || otp.isBlank()) throw new InvalidRequestException("IAM_REQ", "otp is required");
@@ -126,7 +126,7 @@ public class OtpService {
             throw new InvalidCredentialsException("IAM002", "Account is disabled");
         }
         List<String> roles = rolesOf(user.getId());
-        log.info("OTP verify success for userId={} identifier={}", user.getId(), idNorm);
+        log.info("OTP verify success for userId={}", user.getId());
         if (authService != null) {
             // same suspended-hospital check and hospital claims as password login
             return authService.issueSession(user, roles);

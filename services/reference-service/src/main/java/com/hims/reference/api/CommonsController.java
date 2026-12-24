@@ -6,7 +6,9 @@ import com.hims.reference.domain.model.AppConfig;
 import com.hims.reference.domain.model.AuditLog;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.*;
+import java.security.Principal;
 import java.util.List;
 import java.util.Map;
 
@@ -33,7 +35,7 @@ public class CommonsController {
     }
 
     @PostMapping("/audit")
-    public ResponseEntity<AuditLog> recordAudit(@RequestBody JsonNode body) {
+    public ResponseEntity<AuditLog> recordAudit(@RequestBody JsonNode body, Principal principal) {
         final java.util.Map<String, Object>[] diff = new java.util.Map[]{ null };
         if (body.path("diff").isObject()) {
             java.util.Map<String, Object> m = new java.util.HashMap<>();
@@ -44,8 +46,8 @@ public class CommonsController {
                 body.path("entityType").asText(),
                 body.path("entityId").asLong(),
                 body.path("action").asText(),
-                body.path("actorId").isMissingNode() || body.path("actorId").isNull() || body.path("actorId").asLong(0) == 0 ? null : body.path("actorId").asLong(),
-                body.path("actorUsername").isMissingNode() || body.path("actorUsername").isNull() ? null : body.path("actorUsername").asText(),
+                principal instanceof JwtAuthenticationToken jwt && jwt.getToken().getClaim("uid") instanceof Number uid ? uid.longValue() : null,
+                principal.getName(),   // never from the body: an audit actor must not be forgeable
                 diff[0]));
     }
     @GetMapping("/audit/by-entity")

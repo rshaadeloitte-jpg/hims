@@ -107,6 +107,33 @@ class AuthServiceTest {
     }
 
     @Test
+    void login_wrongPassword_isCounted() {
+        when(passwordEncoder.matches(anyString(), anyString())).thenReturn(false);
+
+        assertThatThrownBy(() -> authService.login(new LoginRequest("rsharma", "wrong")))
+                .isInstanceOf(InvalidCredentialsException.class);
+        verify(userRepository).recordFailedLogin(eq(10L), eq(AuthService.MAX_FAILED_LOGINS), any(Instant.class));
+    }
+
+    @Test
+    void login_whileLocked_refusesEvenTheRightPassword() {
+        activeUser.setLockedUntil(Instant.now().plusSeconds(60));
+        when(passwordEncoder.matches("secret", "$2a$10$stored")).thenReturn(true);
+
+        assertThatThrownBy(() -> authService.login(new LoginRequest("rsharma", "secret")))
+                .satisfies(e -> assertThat(((InvalidCredentialsException) e).getErrorCode()).isEqualTo("IAM014"));
+    }
+
+    @Test
+    void login_afterLockExpires_worksAndClearsTheCount() {
+        activeUser.setLockedUntil(Instant.now().minusSeconds(1));
+        when(passwordEncoder.matches("secret", "$2a$10$stored")).thenReturn(true);
+
+        authService.login(new LoginRequest("rsharma", "secret"));
+        verify(userRepository).clearFailedLogins(10L);
+    }
+
+    @Test
     void login_unknownUser_throws() {
         when(userRepository.findByUsernameIgnoreCase("ghost")).thenReturn(Optional.empty());
 

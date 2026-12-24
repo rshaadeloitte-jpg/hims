@@ -1,6 +1,7 @@
 import { Link, Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "./components/layout";
 import { MasterEditPage } from "./features/masters/MasterEditPage";
+import { DiseaseMasterPage } from "./features/masters/DiseaseMasterPage";
 import { MasterListPage } from "./features/masters/MasterListPage";
 import { FormListPage } from "./features/forms/FormListPage";
 import {
@@ -104,6 +105,7 @@ function AuthenticatedRoutes() {
   return (
     <Routes>
           <Route path="/masters" element={<MasterListPage />} />
+          <Route path="/masters/diseases" element={<DiseaseMasterPage />} />
           <Route path="/masters/:entity" element={<MasterListPage />} />
           <Route path="/masters/:entity/new" element={<MasterEditPage />} />
           <Route path="/masters/:entity/:id" element={<MasterEditPage />} />

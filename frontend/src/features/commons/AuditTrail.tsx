@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { ApiError } from "../../api/client";
-import { useAuditByEntity, useAuditByActor, type AuditLogEntry, type AuditDiffPreview } from "./queries";
+import { useAccessLog, useAuditByEntity, useAuditByActor, type AuditLogEntry, type AuditDiffPreview } from "./queries";
 import { parseDiff } from "./zodSchema";
 
 /**
@@ -16,7 +16,10 @@ import { parseDiff } from "./zodSchema";
  * Data source: reference-service /commons/audit endpoints (append-only table).
  */
 export function AuditTrailPage() {
-  const [mode, setMode] = useState<"entity" | "actor">("entity");
+  const [mode, setMode] = useState<"entity" | "actor" | "access">("entity");
+  const [accessUser, setAccessUser] = useState("");
+  const [accessPatient, setAccessPatient] = useState("");
+  const [accessFilter, setAccessFilter] = useState<{ username?: string; patientId?: number } | null>(null);
   const [entityType, setEntityType] = useState("");
   const [entityId, setEntityId] = useState("");
   const [actorId, setActorId] = useState("");
@@ -29,6 +32,8 @@ export function AuditTrailPage() {
     mode === "entity" ? eid : 0,
   );
   const byActorQ = useAuditByActor(mode === "actor" ? aid : 0);
+
+  const accessQ = useAccessLog(mode === "access" ? accessFilter : null);
 
   const isLoading = mode === "entity" ? byEntityQ.isLoading : byActorQ.isLoading;
   const isError = mode === "entity" ? byEntityQ.isError : byActorQ.isError;
@@ -53,14 +58,33 @@ export function AuditTrailPage() {
             <select
               id="scope-mode"
               value={mode}
-              onChange={(e) => setMode(e.target.value as "entity" | "actor")}
+              onChange={(e) => setMode(e.target.value as "entity" | "actor" | "access")}
             >
               <option value="entity">By Entity</option>
               <option value="actor">By Actor</option>
+              <option value="access">Patient record access</option>
             </select>
           </div>
 
-          {mode === "entity" ? (
+          {mode === "access" ? (
+            <form
+              className="toolbar-row"
+              onSubmit={(e) => {
+                e.preventDefault();
+                setAccessFilter({ username: accessUser.trim() || undefined, patientId: Number(accessPatient) || undefined });
+              }}
+            >
+              <div className="field">
+                <label htmlFor="access-user">Username</label>
+                <input id="access-user" value={accessUser} onChange={(e) => setAccessUser(e.target.value)} />
+              </div>
+              <div className="field">
+                <label htmlFor="access-patient">Patient ID</label>
+                <input id="access-patient" type="number" min={1} value={accessPatient} onChange={(e) => setAccessPatient(e.target.value)} />
+              </div>
+              <button type="submit" className="btn btn-primary">Show access</button>
+            </form>
+          ) : mode === "entity" ? (
             <>
               <div className="field">
                 <label htmlFor="entity-type">Entity Type</label>
@@ -98,7 +122,9 @@ export function AuditTrailPage() {
         </div>
       </section>
 
-      {isError ? (
+      {mode === "access" ? <AccessLog query={accessQ} /> : null}
+
+      {mode !== "access" && isError ? (
         <div className="alert alert--error" role="alert">
           <strong>
             {error instanceof ApiError ? `${error.code} (HTTP ${error.status})` : "Error"}
@@ -108,7 +134,7 @@ export function AuditTrailPage() {
         </div>
       ) : null}
 
-      <section className="card">
+      {mode === "access" ? null : <section className="card">
         {isLoading ? (
           <div className="loading-state" role="status">
             <span className="spinner" aria-hidden="true" /> Loading audit log…
@@ -126,8 +152,36 @@ export function AuditTrailPage() {
             ))}
           </ul>
         )}
-      </section>
+      </section>}
     </div>
+  );
+}
+
+function AccessLog({ query }: { query: ReturnType<typeof useAccessLog> }) {
+  if (query.isError) return <p className="alert alert--error" role="alert">{query.error.message}</p>;
+  if (query.isLoading) return <p role="status">Loading access log…</p>;
+  if (!query.data) return <p className="empty-state">Filter by user or patient, or show the latest 200 calls.</p>;
+  if (query.data.length === 0) return <p className="empty-state">No access recorded.</p>;
+  return (
+    <section className="card">
+      <div className="table-wrap"><table className="data-table">
+        <thead>
+          <tr><th>Time</th><th>User</th><th>Patient</th><th>Action</th><th>Result</th><th>Address</th></tr>
+        </thead>
+        <tbody>
+          {query.data.map((a) => (
+            <tr key={a.id}>
+              <td>{new Date(a.occurredAt).toLocaleString()}</td>
+              <td>{a.username ?? "not signed in"}</td>
+              <td>{a.patientId ?? "—"}</td>
+              <td><code>{a.method} {a.path}</code></td>
+              <td>{a.status}</td>
+              <td>{a.remoteIp ?? "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table></div>
+    </section>
   );
 }
 

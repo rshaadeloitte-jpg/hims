@@ -19,7 +19,7 @@ public class WhatsAppNotificationService {
     }
 
     public WhatsAppNotification sendNotification(WhatsAppNotification notification) {
-        log.info("Sending WhatsApp notification to: {}", notification.getMobile());
+        log.info("Sending WhatsApp notification");
         return repository.save(notification);
     }
 

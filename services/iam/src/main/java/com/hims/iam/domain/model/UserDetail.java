@@ -8,6 +8,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 import java.sql.Timestamp;
+import java.time.Instant;
 
 /** Clean target of T_USERDETAILS (login subject store). password_hash is BCrypt only. */
 @Entity
@@ -49,6 +50,13 @@ public class UserDetail {
     @Column(name = "department_id")
     private Long departmentId;
 
+    /** Written only by UserDetailRepository.recordFailedLogin / clearFailedLogins. */
+    @Column(name = "failed_attempts", insertable = false, updatable = false)
+    private Integer failedAttempts;
+
+    @Column(name = "locked_until", insertable = false, updatable = false)
+    private Instant lockedUntil;
+
     // ------------------------------------------------------------- audit cols
     @Column(name = "added_by")
     private Long addedBy;
@@ -84,6 +92,10 @@ public class UserDetail {
     public void setWardId(Long wardId) { this.wardId = wardId; }
     public Long getDepartmentId() { return departmentId; }
     public void setDepartmentId(Long departmentId) { this.departmentId = departmentId; }
+    public Integer getFailedAttempts() { return failedAttempts; }
+    public void setFailedAttempts(Integer failedAttempts) { this.failedAttempts = failedAttempts; }
+    public Instant getLockedUntil() { return lockedUntil; }
+    public void setLockedUntil(Instant lockedUntil) { this.lockedUntil = lockedUntil; }
     public Long getAddedBy() { return addedBy; }
     public void setAddedBy(Long addedBy) { this.addedBy = addedBy; }
     public Timestamp getAddedDatetime() { return addedDatetime; }

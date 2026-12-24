@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Master data importer for iHMS.
 
-Loads WHO ICD-11 MMS, ISO country codes, and test master data into PostgreSQL.
+Loads WHO ICD-11 MMS, CDC ICD-10-CM, ISO country codes, and test master data into PostgreSQL.
 Uses Python 3 standard library only.
 Emits CSV files and stages them using psql \\copy and INSERT ... ON CONFLICT DO UPDATE
 inside a single database transaction.
@@ -586,6 +586,36 @@ def parse_icd11_file(filepath: str, release: str) -> tuple[list[dict], dict[str,
     return rows, dict(counts)
 
 
+def parse_icd10_file(filepath: str, release: str) -> list[dict]:
+    """Parse the CDC ICD-10-CM order file (fixed width: order, code, billable flag, short, long)."""
+    rows = []
+    codes = set()
+    with open(filepath, "r", encoding="utf-8-sig") as f:
+        for line_no, line in enumerate(f, start=1):
+            if not line.strip():
+                continue
+            raw, flag = line[6:14].strip(), line[14:15]
+            short, long_desc = line[16:77].strip(), line[77:].strip()
+            if not re.fullmatch(r"[A-Z][0-9A-Z]{2,6}", raw) or flag not in ("0", "1") or not long_desc:
+                raise ValueError(f"Not an ICD-10-CM order file row at line {line_no}: {line.rstrip()!r}")
+            if raw in codes:
+                raise ValueError(f"Duplicate ICD-10-CM code {raw} at line {line_no}")
+            codes.add(raw)
+            rows.append({"raw": raw, "short_desc": short, "long_desc": long_desc,
+                         "is_code": flag == "1", "release_version": release})
+
+    def dotted(code: str) -> str:
+        return code if len(code) <= 3 else f"{code[:3]}.{code[3:]}"
+
+    for r in rows:
+        raw = r.pop("raw")
+        # The order file skips some levels, so the parent is the longest listed prefix.
+        parent = next((raw[:n] for n in range(len(raw) - 1, 2, -1) if raw[:n] in codes), None)
+        r["code"] = dotted(raw)
+        r["parent_code"] = dotted(parent) if parent else ""
+    return rows
+
+
 def map_country_row(row: dict) -> dict | None:
     """Map country CSV row using only allowed columns."""
     filtered = {k: v for k, v in row.items() if k in ALLOWED_COUNTRY_COLUMNS}
@@ -714,6 +744,54 @@ SELECT
     {rows_read}, counts.rows_inserted, counts.rows_updated, '{started_at}', CURRENT_TIMESTAMP, 'SUCCESS',
     '{message}'
 FROM counts;
+
+COMMIT;
+"""
+
+
+def generate_icd10_sql(csv_path: str, release_version: str, source_url: str, file_sha256: str, rows_read: int, message: str) -> str:
+    """Generate SQL script for staging and upserting ICD-10-CM; codes missing from the release are retired."""
+    started_at = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    return f"""
+BEGIN;
+SET search_path TO ihms_master, public;
+
+CREATE TEMP TABLE staging_icd10 (
+    code VARCHAR(16),
+    short_desc VARCHAR(100),
+    long_desc TEXT,
+    is_code BOOLEAN,
+    parent_code VARCHAR(16),
+    release_version VARCHAR(64)
+);
+
+\\copy staging_icd10 FROM '{csv_path}' WITH (FORMAT csv, HEADER true);
+
+UPDATE ihms_master.icd10_cm SET status = FALSE, updated_datetime = CURRENT_TIMESTAMP
+WHERE status AND code NOT IN (SELECT code FROM staging_icd10);
+
+WITH upserted AS (
+    INSERT INTO ihms_master.icd10_cm (code, short_desc, long_desc, is_code, parent_code, release_version)
+    SELECT code, short_desc, long_desc, is_code, parent_code, release_version FROM staging_icd10
+    ON CONFLICT (code) DO UPDATE SET
+        short_desc = EXCLUDED.short_desc,
+        long_desc = EXCLUDED.long_desc,
+        is_code = EXCLUDED.is_code,
+        parent_code = EXCLUDED.parent_code,
+        release_version = EXCLUDED.release_version,
+        status = TRUE,
+        updated_datetime = CURRENT_TIMESTAMP
+    RETURNING (xmax = 0) AS inserted
+)
+INSERT INTO ihms_master.master_import_log (
+    dataset, source_url, release_version, file_sha256,
+    rows_read, rows_inserted, rows_updated, started_at, finished_at, status, message
+)
+SELECT
+    'icd10', '{source_url}', '{release_version}', '{file_sha256}', {rows_read},
+    COUNT(*) FILTER (WHERE inserted), COUNT(*) FILTER (WHERE NOT inserted),
+    '{started_at}', CURRENT_TIMESTAMP, 'SUCCESS', '{message}'
+FROM upserted;
 
 COMMIT;
 """
@@ -1151,6 +1229,30 @@ def handle_icd11(args: argparse.Namespace) -> int:
     finally:
         if os.path.exists(csv_path):
             os.remove(csv_path)
+    return 0
+
+
+def handle_icd10(args: argparse.Namespace) -> int:
+    sha256_hash = compute_sha256(args.file)
+    rows = parse_icd10_file(args.file, args.release)
+    billable = sum(r["is_code"] for r in rows)
+    msg = f"ICD-10-CM {args.release}: billable={billable}, headers={len(rows) - billable}, total={len(rows)}"
+    print(f"[icd10] SHA256: {sha256_hash}")
+    print(f"[icd10] {msg}")
+    # Codes missing from the file get retired, so an addenda or cut-off file must never be loaded.
+    if billable < 70000:
+        raise ValueError(f"Only {billable} billable codes: pass the full icd10cm-order-YYYY.txt, not the addenda")
+
+    if args.dry_run:
+        print("[icd10] Dry-run mode: parsed and validated successfully. Skipping DB execution.")
+        return 0
+
+    csv_path = write_csv(rows, ["code", "short_desc", "long_desc", "is_code", "parent_code", "release_version"])
+    try:
+        execute_psql(generate_icd10_sql(csv_path, args.release, os.path.basename(args.file), sha256_hash, len(rows), msg))
+        print(f"[icd10] Successfully imported {len(rows)} records into ihms_master.icd10_cm.")
+    finally:
+        os.remove(csv_path)
     return 0
 
 
@@ -2601,6 +2703,13 @@ def main() -> int:
     p_icd11.add_argument("--release", default="2025-01", help="Release version (default: 2025-01)")
     p_icd11.add_argument("--dry-run", action="store_true", help="Parse and validate only")
     p_icd11.set_defaults(func=handle_icd11)
+
+    # Subcommand: icd10
+    p_icd10 = subparsers.add_parser("icd10", help="Import CDC ICD-10-CM order file (icd10cm-order-YYYY.txt)")
+    p_icd10.add_argument("file", help="Path to icd10cm-order-YYYY.txt")
+    p_icd10.add_argument("--release", default="FY2027", help="Release version (default: FY2027)")
+    p_icd10.add_argument("--dry-run", action="store_true", help="Parse and validate only")
+    p_icd10.set_defaults(func=handle_icd10)
 
     # Subcommand: countries
     p_geo = subparsers.add_parser("countries", help="Import country codes into geo_country")

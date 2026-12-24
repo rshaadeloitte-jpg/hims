@@ -138,6 +138,7 @@ export const NAV_SECTIONS: NavSection[] = [
     icon: "settings",
     items: [
       { to: "/masters", label: "Master Data", end: true },
+      { to: "/masters/diseases", label: "Diseases & Complaints" },
       { to: "/forms", label: "Forms", end: true },
       { to: "/forms/submissions", label: "Form Submissions" },
       { to: "/reports", label: "Reports", end: true },

@@ -8,6 +8,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -44,6 +45,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 Long unit = claims.get(JwtTokenService.CLAIM_UNIT, Long.class);
                 auth.setDetails(new AuthContext(uid, unit));
                 SecurityContextHolder.getContext().setAuthentication(auth);
+                // PhiAccessLogFilter reads it after the security chain has cleared the holder
+                new RequestAttributeSecurityContextRepository().saveContext(SecurityContextHolder.getContext(), request, response);
             }
         }
         chain.doFilter(request, response);

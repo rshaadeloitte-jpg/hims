@@ -21,6 +21,7 @@ import java.util.Map;
 /**
  * Dummy / Sandbox Keycloak, RajSSO, and ABDM HPR OIDC login provider.
  * Issues real signed HS256 JWT tokens in dev/sandbox mode without requiring an external IdP.
+ * Anyone can become any user while it is on: off unless IHMS_SANDBOX_ENABLED=true, never with real patients.
  */
 @RestController
 @RequestMapping("/api/v1/auth/sso")
@@ -34,7 +35,7 @@ public class SsoSandboxController {
 
     @Autowired
     public SsoSandboxController(
-            @Value("${ihms.sandbox.enabled:true}") boolean sandboxEnabled,
+            @Value("${ihms.sandbox.enabled:false}") boolean sandboxEnabled,
             @Autowired(required = false) UserDetailRepository userRepository,
             @Autowired(required = false) AuthService authService,
             @Autowired(required = false) JwtTokenService jwtTokenService) {

@@ -23,6 +23,11 @@ public final class MasterScope {
     private static final Set<String> GEO = Set.of(
             "GeoCountry", "GeoState", "GeoDistrict", "GeoCity", "GeoArea");
 
+    /** Shared by all units; rows carry unit_id NULL. */
+    private static boolean isGlobal(Class<? extends MasterEntityBase> entityClass) {
+        return isGeo(entityClass) || entityClass.getSimpleName().equals("ComplaintMaster");
+    }
+
     private MasterScope() {
     }
 
@@ -33,10 +38,10 @@ public final class MasterScope {
 
     /**
      * True when the generic LIST (crudgetAll / findScoped) must NOT apply the unitId
-     * predicate. Geo family only — Unitmaster stays unit-scoped on list (legacy parity).
+     * predicate. Geo family and complaints only — Unitmaster stays unit-scoped on list (legacy parity).
      */
     public static boolean isListGlobal(Class<? extends MasterEntityBase> entityClass) {
-        return isGeo(entityClass);
+        return isGlobal(entityClass);
     }
 
     /**
@@ -44,6 +49,6 @@ public final class MasterScope {
      * apply the unitId predicate. Legacy Unitmaster exception + geo family (D-6).
      */
     public static boolean isIdOnlyScope(Class<? extends MasterEntityBase> entityClass) {
-        return entityClass.getSimpleName().equals("UnitMaster") || isGeo(entityClass);
+        return entityClass.getSimpleName().equals("UnitMaster") || isGlobal(entityClass);
     }
 }

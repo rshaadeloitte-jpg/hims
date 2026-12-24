@@ -72,7 +72,7 @@ public class FileService {
         f.setUpdatedBy(AUDIT_ACTOR_ID);
         f.setUpdatedDatetime(Timestamp.from(Instant.now()));
         f = fileRepository.save(f);
-        log.info("Uploaded file id={} token={} name={} size={} owner={}/{}", f.getId(), f.getFileToken(), f.getFileName(), f.getFileSize(), f.getOwnerType(), f.getOwnerId());
+        log.info("Uploaded file id={} size={} owner={}/{}", f.getId(), f.getFileSize(), f.getOwnerType(), f.getOwnerId());
         return f;
     }
 

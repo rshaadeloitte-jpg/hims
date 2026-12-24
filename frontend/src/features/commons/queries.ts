@@ -146,6 +146,32 @@ export function useAuditByActor(actorId: number) {
   });
 }
 
+export interface AccessLogEntry {
+  id: number;
+  occurredAt: string;
+  service: string;
+  username?: string | null;
+  method: string;
+  path: string;
+  patientId?: number | null;
+  status: number;
+  remoteIp?: string | null;
+}
+
+/** HIPAA access log: who opened which record. Admin only. */
+export function useAccessLog(filter: { username?: string; patientId?: number } | null) {
+  return useQuery({
+    queryKey: ["commons", "audit", "access", filter] as const,
+    queryFn: () => {
+      const params = new URLSearchParams();
+      if (filter?.username) params.set("username", filter.username);
+      if (filter?.patientId) params.set("patientId", String(filter.patientId));
+      return commonsJson<AccessLogEntry[]>(`${COMMONS_BASE}/api/v1/commons/audit/access?${params}`);
+    },
+    enabled: filter != null,
+  });
+}
+
 export function useRecordAudit() {
   const queryClient = useQueryClient();
   return useMutation({

@@ -2,6 +2,7 @@ package com.hims.reference.application;
 
 import com.hims.reference.application.exceptions.InvalidMasterRequestException;
 import com.hims.reference.domain.model.CompanyMaster;
+import com.hims.reference.domain.model.ComplaintMaster;
 import com.hims.reference.domain.model.DepartmentMaster;
 import com.hims.reference.domain.model.Doctor;
 import com.hims.reference.domain.model.DoctorType;
@@ -82,6 +83,8 @@ public class MasterEntityRegistry {
                 Set.of("stateId", "code", "name"), "geo_city_seq"));
         register(new MasterDef("geo-area", GeoArea.class, Set.of("status", "cityId"),
                 Set.of("cityId", "code", "name"), "geo_area_seq"));
+        register(new MasterDef("complaintmaster", ComplaintMaster.class, Set.of("status", "specializationid"),
+                Set.of("code", "description"), "complaint_master_seq"));
     }
 
     private void register(MasterDef def) {

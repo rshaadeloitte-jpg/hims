@@ -2,7 +2,9 @@ package com.hims.iam.api;
 
 import com.hims.iam.api.dto.AuthDtos.LoginResponse;
 import com.hims.iam.application.OtpService;
+import com.hims.iam.infrastructure.web.PhiAccessLogFilter;
 import io.swagger.v3.oas.annotations.Operation;
+import jakarta.servlet.http.HttpServletRequest;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -43,11 +45,12 @@ public class OtpController {
 
     @PostMapping("/verify")
     @Operation(summary = "Verify OTP and issue JWT")
-    public ResponseEntity<LoginResponse> verify(@RequestBody Map<String, String> body) {
+    public ResponseEntity<LoginResponse> verify(@RequestBody Map<String, String> body, HttpServletRequest http) {
         String identifier = body.get("identifier");
         if (identifier == null) identifier = body.get("username");
         if (identifier == null) identifier = body.get("phone");
         String otp = body.get("otp");
+        http.setAttribute(PhiAccessLogFilter.LOGIN_USERNAME, identifier);
         return ResponseEntity.ok(otpService.verify(identifier, otp));
     }
 }

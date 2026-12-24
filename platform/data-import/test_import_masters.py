@@ -28,6 +28,7 @@ from import_masters import (
     map_country_row,
     parse_census_code,
     parse_country_file,
+    parse_icd10_file,
     parse_icd11_file,
     parse_lgd_districts,
     parse_lgd_states,
@@ -83,6 +84,35 @@ def create_test_xlsx(rows: list[list[str]], filepath: str) -> None:
             "xl/workbook.xml",
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>',
         )
+
+
+class TestIcd10Import(unittest.TestCase):
+    def parse(self, *lines):
+        with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as f:
+            f.write("\n".join(lines) + "\n")
+        self.addCleanup(os.remove, f.name)
+        return parse_icd10_file(f.name, "FY2027")
+
+    def row(self, code, flag, title):
+        return f"00001 {code:<7} {flag} {title:<60} {title}"
+
+    def test_codes_are_dotted_and_parent_is_longest_listed_prefix(self):
+        rows = self.parse(
+            self.row("E11", "0", "Type 2 diabetes mellitus"),
+            self.row("E119", "1", "Type 2 diabetes mellitus without complications"),
+            self.row("E11321", "0", "Skips two levels"),
+            self.row("E113211", "1", "Right eye"),
+        )
+        self.assertEqual([r["code"] for r in rows], ["E11", "E11.9", "E11.321", "E11.3211"])
+        self.assertEqual([r["parent_code"] for r in rows], ["", "E11", "E11", "E11.321"])
+        self.assertEqual([r["is_code"] for r in rows], [False, True, False, True])
+        self.assertEqual(rows[1]["long_desc"], "Type 2 diabetes mellitus without complications")
+
+    def test_rejects_other_files_and_duplicates(self):
+        with self.assertRaises(ValueError):
+            self.parse("A000    Cholera due to Vibrio cholerae 01, biovar cholerae")
+        with self.assertRaises(ValueError):
+            self.parse(self.row("A00", "0", "Cholera"), self.row("A00", "0", "Cholera"))
 
 
 class TestImportMasters(unittest.TestCase):
