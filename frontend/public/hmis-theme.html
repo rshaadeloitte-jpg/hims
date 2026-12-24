@@ -1,0 +1,1903 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HMIS — Hospital Management Information System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#000000;
+    --brand:#86BC25;
+    --brand-dark:#4A7729;
+    --brand-light:#EEF6DE;
+    --accent:#000000;
+    --accent-dark:#86BC25;
+    --accent-soft:#F0F0F0;
+    --paper:#FAFAF8;
+    --paper-raised:#FFFFFF;
+    --line:#E0E0E0;
+    --line-strong:#BFBFBF;
+    --steel:#43B02A;
+    --success:#43B02A;
+    --success-soft:#EAF6E4;
+    --danger:#C1433C;
+    --text:#191919;
+    --text-muted:#5B5B5B;
+    --text-faint:#8C8C8C;
+    --radius-sm:6px;
+    --radius:10px;
+    --radius-lg:18px;
+    --shadow:0 1px 2px rgba(0,0,0,.05), 0 8px 24px rgba(0,0,0,.06);
+    --shadow-lg:0 4px 10px rgba(0,0,0,.08), 0 24px 60px rgba(0,0,0,.10);
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    font-family:'Inter',sans-serif;
+    color:var(--text);
+    background:var(--paper);
+    -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3,.display{font-family:'Space Grotesk',sans-serif;letter-spacing:-0.01em;}
+  .mono{font-family:'IBM Plex Mono',monospace;}
+  a{color:inherit;text-decoration:none;}
+  button{font-family:inherit;cursor:pointer;}
+  img,svg{max-width:100%;}
+
+  .page{display:none;}
+  .page.active{display:block;animation:pagein .5s ease;}
+  @keyframes pagein{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
+
+  .topbar{
+    position:sticky;top:0;z-index:50;
+    background:rgba(250,250,248,.92);
+    backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line);
+  }
+  .topbar-inner{
+    max-width:1180px;margin:0 auto;padding:14px 28px;
+    display:flex;align-items:center;justify-content:space-between;gap:24px;
+  }
+  .brand{display:flex;align-items:center;gap:10px;cursor:pointer;}
+  .brand-mark{
+    width:34px;height:34px;border-radius:8px;background:var(--ink);
+    display:flex;align-items:center;justify-content:center;flex-shrink:0;position:relative;
+  }
+  .brand-mark .dgreen{width:10px;height:10px;background:var(--brand);border-radius:2px;}
+  .brand-word{font-weight:700;font-size:19px;letter-spacing:-0.02em;}
+  .brand-word .dot-accent{color:var(--brand);}
+  .brand-tag{font-size:10.5px;color:var(--text-muted);letter-spacing:.08em;text-transform:uppercase;margin-top:-2px;}
+
+  .navlinks{display:flex;gap:30px;font-size:14.5px;font-weight:500;color:var(--text-muted);}
+  .navlinks a:hover{color:var(--ink);}
+  .navlinks a.current{color:var(--brand-dark);}
+
+  .nav-actions{display:flex;align-items:center;gap:10px;}
+  .btn{
+    border:1px solid transparent;border-radius:8px;padding:9px 18px;
+    font-size:14px;font-weight:600;transition:.15s ease;display:inline-flex;align-items:center;gap:8px;
+  }
+  .btn-ghost{background:transparent;border-color:var(--line-strong);color:var(--ink);}
+  .btn-ghost:hover{background:#fff;border-color:var(--ink);}
+  .btn-primary{background:var(--ink);color:#fff;}
+  .btn-primary:hover{background:var(--brand-dark);}
+  .btn-accent{background:var(--brand);color:#0B1A00;}
+  .btn-accent:hover{background:var(--brand-dark);color:#fff;}
+  .btn-block{width:100%;justify-content:center;padding:12px 18px;font-size:15px;}
+  .btn[disabled]{opacity:.45;cursor:not-allowed;}
+
+  section{padding:88px 28px;}
+  .wrap{max-width:1180px;margin:0 auto;}
+  .eyebrow{
+    display:inline-flex;align-items:center;gap:8px;font-family:'IBM Plex Mono',monospace;
+    font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--brand-dark);
+    background:var(--brand-light);border:1px solid #d7ecb6;padding:5px 12px;border-radius:100px;
+  }
+  .eyebrow .dot{width:6px;height:6px;border-radius:50%;background:var(--brand);}
+
+  .hero{padding:70px 28px 0;position:relative;overflow:hidden;}
+  .hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:56px;align-items:center;position:relative;z-index:2;}
+  .hero h1{font-size:50px;line-height:1.08;margin:22px 0 20px;font-weight:600;}
+  .hero h1 em{font-style:normal;color:var(--brand-dark);}
+  .hero p.lead{font-size:18px;line-height:1.6;color:var(--text-muted);max-width:520px;margin:0 0 32px;}
+  .hero-ctas{display:flex;gap:14px;margin-bottom:34px;}
+  .hero-meta{display:flex;gap:28px;font-size:13px;color:var(--text-faint);flex-wrap:wrap;}
+  .hero-meta strong{color:var(--ink);font-weight:600;}
+  .hero-bg-shape{position:absolute;top:-60px;right:-140px;width:640px;height:640px;z-index:1;opacity:.9;}
+
+  .hero-visual{position:relative;height:420px;}
+  .hero-visual svg{position:absolute;inset:0;width:100%;height:100%;}
+  .cardstack{position:relative;height:420px;z-index:2;}
+  .rcard{
+    position:absolute;width:300px;background:var(--paper-raised);
+    border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:var(--shadow);padding:18px 20px;
+  }
+  .rcard-1{top:0;right:20px;transform:rotate(3deg);z-index:3;}
+  .rcard-2{top:82px;right:-16px;transform:rotate(-4deg);z-index:2;background:var(--ink);color:#fff;border-color:#000;}
+  .rcard-3{top:172px;right:44px;transform:rotate(2deg);z-index:1;opacity:.95;}
+  .rcard-tab{
+    position:absolute;top:-1px;left:22px;background:inherit;border:inherit;border-bottom:none;
+    padding:3px 12px;font-family:'IBM Plex Mono',monospace;font-size:10.5px;letter-spacing:.05em;
+    border-radius:6px 6px 0 0;transform:translateY(-100%);color:var(--text-muted);
+  }
+  .rcard-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;}
+  .rcard-title{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:15px;}
+  .rcard-sub{font-size:12px;color:var(--text-muted);margin-top:2px;}
+  .rcard-2 .rcard-sub{color:#B7D98A;}
+  .rcard-id{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text-faint);letter-spacing:.03em;}
+  .rcard-2 .rcard-id{color:#9FCB63;}
+  .status-pill{
+    font-size:10.5px;font-weight:600;padding:4px 9px;border-radius:100px;letter-spacing:.03em;
+    display:inline-flex;align-items:center;gap:5px;
+  }
+  .status-pill.verified{background:var(--success-soft);color:var(--brand-dark);}
+  .status-pill.pending{background:#F1F1F1;color:#5B5B5B;}
+  .status-pill::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor;}
+  .rcard-rows{display:flex;flex-direction:column;gap:7px;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line);}
+  .rcard-2 .rcard-rows{border-color:rgba(255,255,255,.2);}
+  .rcard-row{display:flex;justify-content:space-between;font-size:12px;}
+  .rcard-row span:first-child{color:var(--text-faint);}
+  .rcard-2 .rcard-row span:first-child{color:#B7D98A;}
+
+  .gicon{width:44px;height:44px;flex-shrink:0;}
+  .gicon-sm{width:26px;height:26px;flex-shrink:0;}
+
+  .ecosystem{padding:0 28px;margin-top:64px;}
+  .ecosystem-card{
+    max-width:1180px;margin:0 auto;background:var(--paper-raised);border:1px solid var(--line);
+    border-radius:var(--radius-lg);padding:44px 48px 30px;position:relative;overflow:hidden;box-shadow:var(--shadow);
+  }
+  .ecosystem-head{max-width:560px;margin-bottom:8px;}
+  .ecosystem-head h2{font-size:26px;margin:14px 0 10px;font-weight:600;}
+  .ecosystem-head p{color:var(--text-muted);font-size:15px;line-height:1.6;}
+  .ecosystem-graphic{width:100%;height:auto;display:block;margin-top:12px;}
+  .eco-node-label{font-family:'Inter',sans-serif;font-weight:600;fill:var(--ink);}
+  .eco-node-sub{fill:var(--text-faint);font-family:'Inter',sans-serif;}
+  .eco-hub-label{font-family:'IBM Plex Mono',monospace;fill:var(--brand-dark);font-weight:600;}
+
+  .statsband{background:var(--ink);color:#fff;padding:40px 28px;margin-top:56px;}
+  .stats-grid{display:grid;grid-template-columns:repeat(4,1fr);max-width:1180px;margin:0 auto;gap:20px;}
+  .stat-num{font-family:'Space Grotesk',sans-serif;font-size:32px;font-weight:600;color:#fff;}
+  .stat-num .g{color:var(--brand);}
+  .stat-label{font-size:12.5px;color:#B4B4B4;margin-top:4px;}
+
+  .section-head{max-width:640px;margin-bottom:44px;}
+  .section-head h2{font-size:34px;margin:14px 0 12px;font-weight:600;}
+  .section-head p{color:var(--text-muted);font-size:15.5px;line-height:1.6;}
+
+  .journey{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:56px;}
+  .journey-step{flex:1;text-align:center;}
+  .journey-ic{
+    width:64px;height:64px;border-radius:50%;background:var(--brand-light);border:1px solid #d7ecb6;
+    display:flex;align-items:center;justify-content:center;margin:0 auto 12px;
+  }
+  .journey-step p{font-size:12.5px;font-weight:600;margin:0;max-width:120px;margin-inline:auto;}
+  .journey-line{flex:1;height:2px;background:repeating-linear-gradient(90deg,var(--line-strong) 0 6px,transparent 6px 12px);margin:0 -6px;transform:translateY(-24px);}
+
+  .module-groups{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;}
+  .mgroup{background:var(--paper-raised);border:1px solid var(--line);border-radius:var(--radius-lg);padding:24px;}
+  .mgroup-head{display:flex;align-items:center;gap:12px;margin-bottom:16px;}
+  .mgroup-head .gicon-sm{background:var(--brand-light);border-radius:8px;padding:5px;color:var(--brand-dark);}
+  .mgroup h3{font-size:14px;text-transform:uppercase;letter-spacing:.05em;font-weight:600;color:var(--text-muted);margin:0;}
+  .mchip{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:10px 4px;border-top:1px solid var(--line);font-size:14px;
+  }
+  .mgroup .mchip:first-of-type{border-top:none;}
+  .mchip .id{font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--text-faint);}
+
+  .integ-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;}
+  .integ-card{
+    border-radius:var(--radius-lg);padding:26px;border:1px solid var(--line);
+    background:var(--paper-raised);position:relative;overflow:hidden;
+  }
+  .integ-card .gicon{margin-bottom:16px;color:var(--brand-dark);}
+  .integ-card .id{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--brand-dark);letter-spacing:.05em;margin-bottom:6px;display:block;}
+  .integ-card h3{font-size:19px;margin:0 0 10px;font-weight:600;}
+  .integ-card p{font-size:13.8px;color:var(--text-muted);line-height:1.55;margin:0;}
+
+  .compliance{border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:#F1F1EE;}
+  .compliance-inner{max-width:1180px;margin:0 auto;padding:22px 28px;display:flex;align-items:center;gap:36px;flex-wrap:wrap;}
+  .compliance-label{font-size:12px;color:var(--text-faint);text-transform:uppercase;letter-spacing:.06em;font-family:'IBM Plex Mono',monospace;}
+  .compliance-tags{display:flex;gap:22px;flex-wrap:wrap;font-size:13.5px;font-weight:500;color:var(--text-muted);}
+
+  .ctaband{background:var(--ink);color:#fff;border-radius:var(--radius-lg);padding:52px 56px;display:flex;justify-content:space-between;align-items:center;gap:30px;position:relative;overflow:hidden;}
+  .ctaband h2{font-size:28px;margin:0 0 8px;font-weight:600;}
+  .ctaband p{color:#C7C7C7;margin:0;font-size:15px;}
+  .ctaband .btn-accent{flex-shrink:0;position:relative;z-index:2;}
+  .ctaband .cta-graphic{position:absolute;right:-30px;top:-40px;width:260px;height:260px;opacity:.5;}
+
+  footer{padding:50px 28px 34px;border-top:1px solid var(--line);}
+  .foot-inner{max-width:1180px;margin:0 auto;display:flex;justify-content:space-between;color:var(--text-faint);font-size:13px;flex-wrap:wrap;gap:14px;}
+
+  .login-shell{min-height:calc(100vh - 68px);display:grid;grid-template-columns:1fr 1fr;}
+  .login-left{
+    background:var(--ink);color:#fff;padding:64px;display:flex;flex-direction:column;justify-content:space-between;
+    position:relative;overflow:hidden;
+  }
+  .login-left::after{
+    content:"";position:absolute;inset:0;
+    background-image:radial-gradient(circle at 1px 1px, rgba(134,188,37,.18) 1px, transparent 0);
+    background-size:26px 26px;pointer-events:none;
+  }
+  .login-left .content{position:relative;z-index:1;}
+  .login-quote{font-family:'Space Grotesk',sans-serif;font-size:26px;line-height:1.35;font-weight:500;max-width:440px;margin:26px 0 0;}
+  .login-quote span{color:var(--brand);}
+  .trust-rows{display:flex;flex-direction:column;gap:14px;margin-top:40px;position:relative;z-index:1;}
+  .trust-row{display:flex;align-items:center;gap:12px;font-size:13.5px;color:#C7C7C7;}
+  .trust-row .ico{width:26px;height:26px;border-radius:7px;background:rgba(134,188,37,.16);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--brand);}
+  .login-left .stackcards{position:relative;z-index:1;margin-top:44px;}
+
+  .login-right{display:flex;align-items:center;justify-content:center;padding:64px;background:var(--paper);}
+  .login-box{width:100%;max-width:400px;}
+  .role-toggle{display:flex;background:#EFEFEC;border-radius:9px;padding:4px;margin-bottom:30px;}
+  .role-toggle button{
+    flex:1;background:transparent;border:none;padding:9px 0;border-radius:6px;font-size:13.5px;font-weight:600;color:var(--text-muted);
+  }
+  .role-toggle button.active{background:var(--paper-raised);color:var(--ink);box-shadow:var(--shadow);}
+  .field{margin-bottom:18px;}
+  .field label{display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:var(--ink);}
+  .field input, .field select{
+    width:100%;padding:11px 13px;border:1px solid var(--line-strong);border-radius:8px;
+    font-size:14.5px;font-family:inherit;background:var(--paper-raised);
+  }
+  .field input:focus, .field select:focus{outline:2px solid var(--brand);outline-offset:1px;border-color:var(--brand);}
+  .field-row{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin:-8px 0 20px;}
+  .field-row a{color:var(--brand-dark);font-weight:600;}
+  .otp-switch{font-size:13px;text-align:center;margin-top:16px;color:var(--text-muted);}
+  .otp-switch a{color:var(--brand-dark);font-weight:600;}
+  .login-divider{display:flex;align-items:center;gap:12px;margin:26px 0;color:var(--text-faint);font-size:12px;}
+  .login-divider::before,.login-divider::after{content:"";flex:1;height:1px;background:var(--line);}
+  .reg-callout{
+    border:1px dashed var(--line-strong);border-radius:10px;padding:16px 18px;
+    display:flex;justify-content:space-between;align-items:center;gap:12px;
+  }
+  .reg-callout div p:first-child{font-weight:600;font-size:13.8px;margin:0 0 2px;}
+  .reg-callout div p:last-child{font-size:12.5px;color:var(--text-muted);margin:0;}
+
+  .register-shell{max-width:1180px;margin:0 auto;padding:48px 28px 90px;display:grid;grid-template-columns:1fr 360px;gap:48px;align-items:start;}
+  .reg-header{margin-bottom:30px;}
+  .reg-header h1{font-size:30px;font-weight:600;margin:12px 0 8px;}
+  .reg-header p{color:var(--text-muted);font-size:14.5px;max-width:520px;}
+
+  .stepper{display:flex;margin-bottom:36px;}
+  .step{flex:1;position:relative;padding-bottom:14px;border-bottom:3px solid var(--line);}
+  .step + .step{margin-left:14px;}
+  .step.active{border-color:var(--brand);}
+  .step.done{border-color:var(--brand-dark);}
+  .step-num{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text-faint);}
+  .step.active .step-num, .step.done .step-num{color:var(--brand-dark);}
+  .step-label{font-size:13px;font-weight:600;margin-top:3px;}
+
+  .form-panel{background:var(--paper-raised);border:1px solid var(--line);border-radius:var(--radius-lg);padding:34px;}
+  .form-panel h2{font-size:19px;margin:0 0 22px;font-weight:600;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+  .form-actions{display:flex;justify-content:space-between;margin-top:30px;padding-top:22px;border-top:1px solid var(--line);}
+
+  .hfr-lookup{display:flex;gap:10px;}
+  .hfr-lookup input{flex:1;}
+  .hfr-result{
+    margin-top:16px;padding:16px 18px;border-radius:10px;border:1px solid #d7ecb6;background:var(--brand-light);
+    display:none;
+  }
+  .hfr-result.show{display:block;animation:pagein .35s ease;}
+  .hfr-result-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+  .hfr-result-top .name{font-weight:600;font-size:14.5px;}
+  .hfr-result-id{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--brand-dark);}
+
+  .preview-card{position:sticky;top:96px;}
+  .preview-label{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text-faint);letter-spacing:.06em;text-transform:uppercase;margin-bottom:10px;}
+  .live-rcard{background:var(--paper-raised);border:1px solid var(--line);border-radius:var(--radius);padding:22px;box-shadow:var(--shadow);}
+  .live-rcard-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;}
+  .live-rcard-title{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:17px;}
+  .live-rcard-sub{font-size:12px;color:var(--text-muted);margin-top:2px;}
+  .live-rcard hr{border:none;border-top:1px dashed var(--line);margin:14px 0;}
+  .lr-row{display:flex;justify-content:space-between;font-size:12.5px;padding:5px 0;}
+  .lr-row span:first-child{color:var(--text-faint);}
+  .lr-row span:last-child{font-weight:500;text-align:right;}
+  .checklist{margin-top:18px;display:flex;flex-direction:column;gap:9px;}
+  .check-item{display:flex;align-items:center;gap:9px;font-size:12.5px;color:var(--text-faint);}
+  .check-item.done{color:var(--brand-dark);font-weight:500;}
+  .check-dot{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--line-strong);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:10px;}
+  .check-item.done .check-dot{background:var(--brand);border-color:var(--brand);color:#0B1A00;}
+
+  .dash-shell{display:grid;grid-template-columns:236px 1fr;min-height:100vh;}
+  .dash-side{
+    background:var(--ink);color:#fff;padding:22px 16px;display:flex;flex-direction:column;
+    position:sticky;top:0;height:100vh;
+  }
+  .dash-brand{display:flex;align-items:center;gap:10px;padding:0 8px 22px;cursor:pointer;}
+  .dash-brand .brand-word{color:#fff;}
+  .dash-brand .brand-tag{color:#9A9A9A;}
+  .dash-facility{
+    background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:10px;
+    padding:12px 13px;margin-bottom:22px;
+  }
+  .dash-facility .name{font-size:13px;font-weight:600;color:#fff;margin-bottom:3px;}
+  .dash-facility .hfr{font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#9A9A9A;}
+  .dash-facility .status-pill{margin-top:8px;background:rgba(134,188,37,.22);color:#A6D766;}
+
+  .dash-nav{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:2px;}
+  .dash-nav-group{margin-bottom:16px;}
+  .dash-nav-label{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#6B6B6B;padding:0 12px;margin-bottom:6px;}
+  .dash-nav-item{
+    display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:7px;font-size:13.5px;
+    color:#CFCFCF;font-weight:500;cursor:pointer;
+  }
+  .dash-nav-item:hover{background:rgba(255,255,255,.06);}
+  .dash-nav-item.active{background:var(--brand);color:#0B1A00;}
+  .dash-nav-item .ic{width:18px;text-align:center;font-size:14px;flex-shrink:0;}
+  .dash-nav-item .badge{
+    margin-left:auto;background:var(--brand);color:#0B1A00;font-size:10px;font-weight:700;
+    padding:1px 6px;border-radius:100px;
+  }
+  .dash-user{display:flex;align-items:center;gap:10px;padding:12px 8px 0;border-top:1px solid rgba(255,255,255,.1);margin-top:10px;}
+  .dash-user .av{width:32px;height:32px;border-radius:50%;background:var(--brand);color:#0B1A00;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12.5px;flex-shrink:0;}
+  .dash-user .name{font-size:12.5px;font-weight:600;color:#fff;}
+  .dash-user .role{font-size:11px;color:#9A9A9A;}
+  .dash-logout{margin-left:auto;color:#9A9A9A;font-size:15px;cursor:pointer;}
+  .dash-logout:hover{color:#fff;}
+
+  .dash-main{background:var(--paper);min-height:100vh;}
+  .dash-topbar{
+    display:flex;align-items:center;justify-content:space-between;padding:18px 32px;
+    border-bottom:1px solid var(--line);background:rgba(250,250,248,.92);backdrop-filter:blur(8px);
+    position:sticky;top:0;z-index:10;
+  }
+  .dash-greet h1{font-size:20px;font-weight:600;margin:0;}
+  .dash-greet p{font-size:12.5px;color:var(--text-muted);margin:2px 0 0;}
+  .dash-top-actions{display:flex;align-items:center;gap:14px;}
+  .dash-search{
+    display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line-strong);
+    border-radius:8px;padding:8px 12px;font-size:13px;color:var(--text-faint);width:230px;
+  }
+  .dash-icon-btn{
+    width:36px;height:36px;border-radius:8px;border:1px solid var(--line-strong);background:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:15px;position:relative;cursor:pointer;
+  }
+  .dash-icon-btn .dot{position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--danger);border:1.5px solid #fff;}
+
+  .dash-content{padding:28px 32px 60px;}
+  .dash-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:28px;}
+  .dstat{background:var(--paper-raised);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;}
+  .dstat-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;}
+  .dstat-label{font-size:12.5px;color:var(--text-muted);font-weight:500;}
+  .dstat-ic{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;}
+  .dstat-val{font-family:'Space Grotesk',sans-serif;font-size:27px;font-weight:600;}
+  .dstat-delta{font-size:11.5px;margin-top:4px;font-weight:600;}
+  .dstat-delta.up{color:var(--brand-dark);}
+  .dstat-delta.warn{color:#8a6d00;}
+
+  .dash-grid{display:grid;grid-template-columns:1.55fr 1fr;gap:20px;align-items:start;}
+  .panel{background:var(--paper-raised);border:1px solid var(--line);border-radius:var(--radius-lg);padding:22px 24px;}
+  .panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;}
+  .panel-head h2{font-size:15.5px;font-weight:600;margin:0;}
+  .panel-head a{font-size:12.5px;color:var(--brand-dark);font-weight:600;}
+
+  .queue-row{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line);}
+  .queue-row:first-of-type{border-top:none;}
+  .queue-token{
+    font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:600;color:var(--brand-dark);
+    background:var(--brand-light);border-radius:6px;padding:4px 8px;flex-shrink:0;
+  }
+  .queue-name{font-size:13.5px;font-weight:600;flex:1;}
+  .queue-meta{font-size:11.5px;color:var(--text-faint);}
+  .queue-status{font-size:11px;font-weight:600;padding:3px 9px;border-radius:100px;flex-shrink:0;}
+  .queue-status.waiting{background:#F1F1EE;color:#5B5B5B;}
+  .queue-status.progress{background:var(--brand-light);color:var(--brand-dark);}
+  .queue-status.done{background:var(--success-soft);color:var(--brand-dark);}
+
+  .quick-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+  .quick-tile{
+    border:1px solid var(--line);border-radius:10px;padding:14px 12px;text-align:center;cursor:pointer;
+  }
+  .quick-tile:hover{border-color:var(--brand);background:var(--brand-light);}
+  .quick-tile .ic{font-size:19px;margin-bottom:6px;}
+  .quick-tile .lbl{font-size:11.5px;font-weight:600;color:var(--text);}
+
+  .bed-row{display:flex;align-items:center;gap:12px;padding:9px 0;}
+  .bed-label{font-size:12.5px;width:90px;flex-shrink:0;color:var(--text-muted);}
+  .bed-bar{flex:1;height:7px;border-radius:4px;background:#EFEFEC;overflow:hidden;}
+  .bed-fill{height:100%;border-radius:4px;background:var(--brand);}
+  .bed-pct{font-size:11.5px;font-weight:600;width:34px;text-align:right;flex-shrink:0;}
+
+  .alert-item{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line);}
+  .alert-item:first-of-type{border-top:none;}
+  .alert-ic{width:26px;height:26px;border-radius:7px;background:#F1F1EE;color:#5B5B5B;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;}
+  .alert-txt p{margin:0;font-size:12.5px;}
+  .alert-txt .t{font-weight:600;}
+  .alert-txt .s{color:var(--text-faint);font-size:11.5px;}
+
+  /* ===== Module screens (FR-01, FR-02, FR-03, FR-08) ===== */
+  .dash-nav-item.disabled{opacity:.38;cursor:default;}
+  .dash-nav-item.disabled:hover{background:transparent;}
+  .dash-nav-item{cursor:pointer;}
+
+  .mod-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px;gap:20px;flex-wrap:wrap;}
+  .mod-header h1{font-size:21px;margin:0;font-weight:600;}
+  .mod-header p{font-size:12.5px;color:var(--text-muted);margin:3px 0 0;}
+  .mod-fr-tag{font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--brand-dark);background:var(--brand-light);border:1px solid #d7ecb6;padding:3px 9px;border-radius:100px;}
+
+  .tab-bar{display:inline-flex;gap:4px;background:#EFEFEC;padding:4px;border-radius:9px;margin-bottom:22px;}
+  .tab-btn{border:none;background:transparent;padding:9px 17px;border-radius:6px;font-size:13.3px;font-weight:600;color:var(--text-muted);white-space:nowrap;}
+  .tab-btn.active{background:#fff;color:var(--ink);box-shadow:var(--shadow);}
+  .tab-panel{display:none;}
+  .tab-panel.active{display:block;animation:pagein .3s ease;}
+
+  .data-table{width:100%;border-collapse:collapse;font-size:13px;}
+  .data-table th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-faint);font-weight:600;padding:9px 10px;border-bottom:1px solid var(--line-strong);}
+  .data-table td{padding:11px 10px;border-bottom:1px solid var(--line);vertical-align:middle;}
+  .data-table tr:last-child td{border-bottom:none;}
+  .data-table tbody tr:hover td{background:#FAFAF8;}
+  .data-table .uhid{font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--text-faint);}
+
+  .tag-pill{font-size:10.5px;font-weight:600;padding:3px 9px;border-radius:100px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;}
+  .tag-pill.low, .tag-pill.danger{background:#FDEDEC;color:#A8362F;}
+  .tag-pill.warn{background:#FFF4D6;color:#8a6d00;}
+  .tag-pill.ok{background:var(--success-soft);color:var(--brand-dark);}
+  .tag-pill.neutral{background:#F1F1EE;color:#5B5B5B;}
+
+  .vitals-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;margin-bottom:22px;}
+  .vital-box{border:1px solid var(--line);border-radius:10px;padding:12px 8px;text-align:center;background:var(--paper-raised);}
+  .vital-box .v{font-family:'Space Grotesk',sans-serif;font-size:18px;font-weight:600;}
+  .vital-box .l{font-size:9.5px;color:var(--text-faint);margin-top:3px;text-transform:uppercase;letter-spacing:.04em;}
+
+  .legend-row{display:flex;gap:18px;font-size:12px;color:var(--text-muted);margin-bottom:18px;flex-wrap:wrap;}
+  .legend-row span{display:inline-flex;align-items:center;gap:6px;}
+  .legend-dot{width:10px;height:10px;border-radius:3px;display:inline-block;}
+
+  .ward-block{margin-bottom:26px;}
+  .ward-block-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px;}
+  .ward-block-head h3{font-size:14px;font-weight:600;margin:0;}
+  .ward-block-head span{font-size:12px;color:var(--text-faint);}
+  .bed-grid{display:grid;grid-template-columns:repeat(10,1fr);gap:8px;}
+  .bed-tile{border-radius:8px;padding:8px 4px;text-align:center;border:1px solid transparent;}
+  .bed-tile .bno{display:block;font-family:'IBM Plex Mono',monospace;font-size:10.5px;font-weight:600;}
+  .bed-tile .bst{display:block;font-size:8.8px;margin-top:3px;opacity:.85;}
+  .bed-tile.vacant{background:var(--success-soft);color:var(--brand-dark);border-color:#cdeabb;}
+  .bed-tile.occupied{background:#F1F1EE;color:#5B5B5B;border-color:#e2e2de;}
+  .bed-tile.critical{background:#FDEDEC;color:#A8362F;border-color:#f4c9c6;}
+  .bed-tile.blocked{background:#FFF4D6;color:#8a6d00;border-color:#f5e2a3;}
+
+  .alert-banner{display:flex;gap:10px;align-items:flex-start;padding:13px 16px;border-radius:10px;font-size:13px;margin-bottom:18px;line-height:1.5;}
+  .alert-banner .ic{flex-shrink:0;font-size:15px;}
+  .alert-banner.danger{background:#FDEDEC;color:#8a2e28;border:1px solid #f4c9c6;}
+  .alert-banner.danger b{color:#7a1f19;}
+  .alert-banner.warn{background:#FFF4D6;color:#6b5500;border:1px solid #f5e2a3;}
+  .alert-banner.warn b{color:#584500;}
+
+  .rx-table{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:10px;}
+  .rx-table th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-faint);font-weight:600;padding:0 10px 8px;}
+  .rx-table td{padding:9px 10px;border-top:1px solid var(--line);}
+  .rx-table tr:first-child td{border-top:none;}
+
+  .chip-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px;}
+  .chip-btn{border:1px solid var(--line-strong);background:#fff;border-radius:100px;padding:7px 15px;font-size:12.5px;font-weight:600;color:var(--text-muted);}
+  .chip-btn.active{background:var(--ink);color:#fff;border-color:var(--ink);}
+
+  .slot-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:14px 0 4px;}
+  .slot-btn{border:1px solid var(--line-strong);background:#fff;border-radius:8px;padding:9px 4px;font-size:12.5px;font-weight:600;color:var(--ink);}
+  .slot-btn.booked{background:#F1F1EE;color:var(--text-faint);border-color:var(--line);cursor:not-allowed;}
+  .slot-btn.selected{background:var(--brand);border-color:var(--brand);color:#0B1A00;}
+
+  .mod-grid{display:grid;grid-template-columns:1fr 340px;gap:22px;align-items:start;}
+  .mod-side{position:sticky;top:96px;display:flex;flex-direction:column;gap:16px;}
+  .mini-label{font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--text-faint);letter-spacing:.06em;text-transform:uppercase;margin-bottom:10px;}
+  .kv-row{display:flex;justify-content:space-between;font-size:12.5px;padding:8px 0;border-top:1px dashed var(--line);}
+  .kv-row:first-child{border-top:none;}
+  .kv-row span:first-child{color:var(--text-faint);}
+  .kv-row span:last-child{font-weight:600;text-align:right;}
+
+  .patient-banner{display:flex;justify-content:space-between;align-items:center;background:var(--paper-raised);border:1px solid var(--line);border-radius:var(--radius-lg);padding:18px 22px;margin-bottom:20px;flex-wrap:wrap;gap:12px;}
+  .patient-banner .pb-name{font-family:'Space Grotesk',sans-serif;font-size:18px;font-weight:600;}
+  .patient-banner .pb-meta{font-size:12.5px;color:var(--text-muted);margin-top:2px;}
+  .patient-banner .pb-tags{display:flex;gap:8px;flex-wrap:wrap;}
+
+  .form-section-label{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-faint);margin:22px 0 14px;}
+  .form-section-label:first-child{margin-top:0;}
+  textarea{width:100%;padding:11px 13px;border:1px solid var(--line-strong);border-radius:8px;font-size:14px;font-family:inherit;background:var(--paper-raised);resize:vertical;min-height:64px;}
+  textarea:focus{outline:2px solid var(--brand);outline-offset:1px;border-color:var(--brand);}
+
+  .empty-note{font-size:12.5px;color:var(--text-faint);padding:14px 0;text-align:center;border:1px dashed var(--line-strong);border-radius:10px;}
+
+  @media (max-width:980px){
+    .mod-grid{grid-template-columns:1fr;}
+    .vitals-grid{grid-template-columns:repeat(3,1fr);}
+    .bed-grid{grid-template-columns:repeat(5,1fr);}
+    .slot-grid{grid-template-columns:repeat(3,1fr);}
+    .hero-grid{grid-template-columns:1fr;} .cardstack,.hero-visual{display:none;}
+    .module-groups,.integ-grid{grid-template-columns:1fr;}
+    .stats-grid{grid-template-columns:repeat(2,1fr);}
+    .login-shell{grid-template-columns:1fr;} .login-left{display:none;}
+    .register-shell{grid-template-columns:1fr;}
+    .navlinks{display:none;}
+    .journey{flex-wrap:wrap;}.journey-line{display:none;}
+    .dash-shell{grid-template-columns:1fr;}
+    .dash-side{display:none;}
+    .dash-stats{grid-template-columns:repeat(2,1fr);}
+    .dash-grid{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <div class="brand" onclick="showPage('landing')">
+      <div class="brand-mark"><div class="dgreen"></div></div>
+      <div>
+        <div class="brand-word">HMIS<span class="dot-accent">.</span></div>
+        <div class="brand-tag">Hospital Management Information System</div>
+      </div>
+    </div>
+    <nav class="navlinks">
+      <a href="#" onclick="showPage('landing');return false;">Modules</a>
+      <a href="#" onclick="showPage('landing');return false;">Integrations</a>
+      <a href="#" onclick="showPage('landing');return false;">Compliance</a>
+    </nav>
+    <div class="nav-actions">
+      <button class="btn btn-ghost" onclick="location.href='/auth/login'">Sign in</button>
+      <button class="btn btn-accent" onclick="location.href='/register-hospital'">Register hospital</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ LANDING PAGE ============ -->
+<div class="page active" id="page-landing">
+
+  <section class="hero">
+    <svg class="hero-bg-shape" viewBox="0 0 600 600" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="420" cy="180" r="260" fill="#86BC25" fill-opacity="0.07"/>
+      <circle cx="420" cy="180" r="180" fill="#86BC25" fill-opacity="0.08"/>
+      <path d="M420 60 v240 M300 180 h240" stroke="#86BC25" stroke-opacity="0.15" stroke-width="14" stroke-linecap="round"/>
+    </svg>
+    <div class="wrap hero-grid">
+      <div>
+        <span class="eyebrow"><span class="dot"></span>ABDM · HFR · HPR linked</span>
+        <h1>One record for every patient. <em>One registry</em> for every facility.</h1>
+        <p class="lead">HMIS unifies front-office, clinical, diagnostic, pharmacy and billing workflows into a single hospital system — with every facility verified against India's Health Facility Registry from day one.</p>
+        <div class="hero-ctas">
+          <button class="btn btn-accent" style="padding:13px 24px;font-size:15px;" onclick="location.href='/register-hospital'">Register your facility →</button>
+          <button class="btn btn-ghost" style="padding:13px 24px;font-size:15px;" onclick="location.href='/auth/login'">Sign in to HMIS</button>
+        </div>
+        <div class="hero-meta">
+          <div><strong>27</strong> integrated modules</div>
+          <div><strong>HL7 FHIR R4</strong> interoperability</div>
+          <div><strong>DPDP Act 2023</strong> compliant</div>
+        </div>
+      </div>
+
+      <div class="hero-visual">
+        <svg viewBox="0 0 420 420" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="330" cy="330" r="60" fill="#86BC25" fill-opacity="0.5"/>
+          <path d="M300 330 h60 M330 300 v60" stroke="#0B1A00" stroke-width="8" stroke-linecap="round"/>
+          <circle cx="60" cy="70" r="5" fill="#86BC25"/>
+          <circle cx="30" cy="220" r="4" fill="#86BC25"/>
+          <path d="M20 300 q60 -40 120 -10 t140 20" stroke="#BFBFBF" stroke-width="2" stroke-dasharray="4 6" fill="none"/>
+        </svg>
+
+        <div class="cardstack">
+          <div class="rcard rcard-3">
+            <div class="rcard-tab">FACILITY RECORD</div>
+            <div class="rcard-top">
+              <div><div class="rcard-title">Sunrise District Hospital</div><div class="rcard-sub">General · 220 beds</div></div>
+              <span class="status-pill verified">Verified</span>
+            </div>
+            <div class="rcard-id">HFR-ID IN0729004821</div>
+          </div>
+          <div class="rcard rcard-2">
+            <div class="rcard-tab" style="color:#B7D98A;">FACILITY RECORD</div>
+            <div class="rcard-top">
+              <div><div class="rcard-title">Community Health Centre, Bilara</div><div class="rcard-sub">Primary care · 30 beds</div></div>
+              <span class="status-pill verified" style="background:rgba(134,188,37,.25);color:#C7EA8C;">Verified</span>
+            </div>
+            <div class="rcard-id">HFR-ID IN0729004917</div>
+            <div class="rcard-rows">
+              <div class="rcard-row"><span>Registered modules</span><span>19 active</span></div>
+              <div class="rcard-row"><span>ABHA linked visits</span><span>4,812 / mo</span></div>
+            </div>
+          </div>
+          <div class="rcard rcard-1">
+            <div class="rcard-tab">FACILITY RECORD</div>
+            <div class="rcard-top">
+              <div><div class="rcard-title">Lakeview Multispecialty</div><div class="rcard-sub">Tertiary care · 410 beds</div></div>
+              <span class="status-pill pending">Verifying</span>
+            </div>
+            <div class="rcard-id">HFR-ID IN0729005066</div>
+            <div class="rcard-rows">
+              <div class="rcard-row"><span>Onboarded staff</span><span>142 / 168</span></div>
+              <div class="rcard-row"><span>Go-live phase</span><span>Module 3 of 5</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="ecosystem">
+    <div class="ecosystem-card">
+      <div class="ecosystem-head">
+        <span class="eyebrow"><span class="dot"></span>The connected picture</span>
+        <h2>Every touchpoint, one verified network</h2>
+        <p>A single patient visit touches the front desk, the pharmacy, the lab and the billing office — HMIS keeps every one of them reading from the same verified facility record.</p>
+      </div>
+
+      <svg class="ecosystem-graphic" viewBox="0 0 1180 300" xmlns="http://www.w3.org/2000/svg">
+        <!-- connecting lines -->
+        <g stroke="#86BC25" stroke-opacity="0.45" stroke-width="2" stroke-dasharray="5 7" fill="none">
+          <path d="M215 150 L560 150"/>
+          <path d="M965 150 L620 150"/>
+          <path d="M430 80 L555 138"/>
+          <path d="M430 220 L555 162"/>
+          <path d="M750 80 L625 138"/>
+          <path d="M750 220 L625 162"/>
+        </g>
+
+        <!-- central HFR hub -->
+        <circle cx="590" cy="150" r="46" fill="#0B1A00"/>
+        <path d="M590 122l20 8v18c0 15-9 25-20 33-11-8-20-18-20-33v-18z" fill="none" stroke="#86BC25" stroke-width="2.6" stroke-linejoin="round"/>
+        <path d="M578 150l9 9 16-18" fill="none" stroke="#86BC25" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <text x="590" y="212" text-anchor="middle" class="eco-hub-label" font-size="11">HFR REGISTRY</text>
+
+        <!-- patient node (far left) -->
+        <circle cx="180" cy="150" r="34" fill="#F0F0F0"/>
+        <circle cx="180" cy="140" r="8" fill="none" stroke="#191919" stroke-width="1.8"/>
+        <path d="M164 166c4-9 10-13 16-13s12 4 16 13" fill="none" stroke="#191919" stroke-width="1.8" stroke-linecap="round"/>
+        <text x="180" y="204" text-anchor="middle" class="eco-node-label" font-size="13">Patient</text>
+        <text x="180" y="220" text-anchor="middle" class="eco-node-sub" font-size="11">ABHA-linked ID</text>
+
+        <!-- hospital building node (top left) -->
+        <circle cx="400" cy="70" r="32" fill="#EEF6DE"/>
+        <path d="M388 84V60l12-8 12 8v24" fill="none" stroke="#4A7729" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M394 84v-10h12v10" fill="none" stroke="#4A7729" stroke-width="1.8"/>
+        <text x="400" y="122" text-anchor="middle" class="eco-node-label" font-size="13">OPD / IPD</text>
+
+        <!-- ambulance node (bottom left) -->
+        <circle cx="400" cy="230" r="32" fill="#EEF6DE"/>
+        <rect x="384" y="222" width="26" height="14" rx="2" fill="none" stroke="#4A7729" stroke-width="1.8"/>
+        <path d="M410 226h8l6 6v4h-14z" fill="none" stroke="#4A7729" stroke-width="1.8" stroke-linejoin="round"/>
+        <circle cx="391" cy="238" r="3" fill="none" stroke="#4A7729" stroke-width="1.6"/>
+        <circle cx="409" cy="238" r="3" fill="none" stroke="#4A7729" stroke-width="1.6"/>
+        <text x="400" y="278" text-anchor="middle" class="eco-node-label" font-size="13">Emergency</text>
+
+        <!-- pharmacy node (top right) -->
+        <circle cx="780" cy="70" r="32" fill="#EEF6DE"/>
+        <path d="M768 58l9-9a7 7 0 0110 10l-9 9M772 76l9-9a7 7 0 0110 10l-9 9" fill="none" stroke="#4A7729" stroke-width="1.8" stroke-linecap="round"/>
+        <text x="780" y="122" text-anchor="middle" class="eco-node-label" font-size="13">Pharmacy</text>
+
+        <!-- lab node (bottom right) -->
+        <circle cx="780" cy="230" r="32" fill="#EEF6DE"/>
+        <path d="M774 216h12M778 216v14l10 16a3 3 0 01-3 5h-16a3 3 0 01-3-5l10-16z" fill="none" stroke="#4A7729" stroke-width="1.7" stroke-linejoin="round"/>
+        <text x="780" y="278" text-anchor="middle" class="eco-node-label" font-size="13">Laboratory</text>
+
+        <!-- billing/gov node (far right) -->
+        <circle cx="1000" cy="150" r="34" fill="#F0F0F0"/>
+        <path d="M988 138h24v26h-24z" fill="none" stroke="#191919" stroke-width="1.8"/>
+        <path d="M994 150h12M994 156h12" stroke="#191919" stroke-width="1.6" stroke-linecap="round"/>
+        <text x="1000" y="204" text-anchor="middle" class="eco-node-label" font-size="13">Billing</text>
+        <text x="1000" y="220" text-anchor="middle" class="eco-node-sub" font-size="11">Insurance &amp; TPA</text>
+      </svg>
+    </div>
+  </section>
+
+  <div class="statsband">
+    <div class="stats-grid">
+      <div><div class="stat-num"><span class="g">27</span></div><div class="stat-label">Functional modules, OPD to MIS</div></div>
+      <div><div class="stat-num"><span class="g">4</span></div><div class="stat-label">National registries linked — ABHA, HPR, HFR, HIE-CM</div></div>
+      <div><div class="stat-num">TLS 1.2+</div><div class="stat-label">Encryption in transit, at rest</div></div>
+      <div><div class="stat-num"><span class="g">99.5%</span></div><div class="stat-label">Target platform availability</div></div>
+    </div>
+  </div>
+
+  <section>
+    <div class="wrap">
+      <div class="section-head">
+        <span class="eyebrow"><span class="dot"></span>How onboarding works</span>
+        <h2>From facility name to live workspace</h2>
+        <p>Four straightforward steps, verified against the national registry at every stage.</p>
+      </div>
+      <div class="journey">
+        <div class="journey-step">
+          <div class="journey-ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M4 21V9l8-5 8 5v12" stroke="#4A7729" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 21v-6h6v6" stroke="#4A7729" stroke-width="1.8" stroke-linejoin="round"/></svg></div>
+          <p>Facility identity</p>
+        </div>
+        <div class="journey-line"></div>
+        <div class="journey-step">
+          <div class="journey-ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M12 21s-7-4.5-7-10.5A5 5 0 0112 4a5 5 0 017 6.5C19 16.5 12 21 12 21z" stroke="#4A7729" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 12l2 2 4-4" stroke="#4A7729" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <p>HFR verification</p>
+        </div>
+        <div class="journey-line"></div>
+        <div class="journey-step">
+          <div class="journey-ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none"><rect x="4" y="10" width="16" height="10" rx="1.5" stroke="#4A7729" stroke-width="1.8"/><path d="M8 10V7a4 4 0 018 0v3" stroke="#4A7729" stroke-width="1.8"/></svg></div>
+          <p>Infrastructure setup</p>
+        </div>
+        <div class="journey-line"></div>
+        <div class="journey-step">
+          <div class="journey-ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="#4A7729" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <p>Review & go live</p>
+        </div>
+      </div>
+
+      <div class="section-head">
+        <span class="eyebrow"><span class="dot"></span>Coverage</span>
+        <h2>Every department, one connected system</h2>
+        <p>From the front desk to the finance office, each module shares a single patient and facility record — no re-keying, no siloed spreadsheets.</p>
+      </div>
+      <div class="module-groups">
+        <div class="mgroup">
+          <div class="mgroup-head">
+            <svg class="gicon-sm" viewBox="0 0 24 24" fill="none"><path d="M12 21s-7-4.5-7-10.5A5 5 0 0112 4a5 5 0 017 6.5C19 16.5 12 21 12 21z" stroke="currentColor" stroke-width="1.8"/></svg>
+            <h3>Clinical care</h3>
+          </div>
+          <div class="mchip"><span>Outpatient (OPD)</span><span class="id">FR-02</span></div>
+          <div class="mchip"><span>Inpatient / ADT</span><span class="id">FR-03</span></div>
+          <div class="mchip"><span>Emergency & casualty</span><span class="id">FR-04</span></div>
+          <div class="mchip"><span>Operation theatre</span><span class="id">FR-05</span></div>
+          <div class="mchip"><span>Nursing station</span><span class="id">FR-10</span></div>
+          <div class="mchip"><span>Telemedicine</span><span class="id">FR-22</span></div>
+        </div>
+        <div class="mgroup">
+          <div class="mgroup-head">
+            <svg class="gicon-sm" viewBox="0 0 24 24" fill="none"><path d="M9 3h6M10 3v6l-5 9a2 2 0 002 3h10a2 2 0 002-3l-5-9V3" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+            <h3>Diagnostics & pharmacy</h3>
+          </div>
+          <div class="mchip"><span>Laboratory (LIS)</span><span class="id">FR-06</span></div>
+          <div class="mchip"><span>Radiology / PACS</span><span class="id">FR-07</span></div>
+          <div class="mchip"><span>Pharmacy & drug store</span><span class="id">FR-08</span></div>
+          <div class="mchip"><span>Blood bank</span><span class="id">FR-09</span></div>
+          <div class="mchip"><span>Ambulance & transport</span><span class="id">FR-16</span></div>
+          <div class="mchip"><span>Dietary & kitchen</span><span class="id">FR-17</span></div>
+        </div>
+        <div class="mgroup">
+          <div class="mgroup-head">
+            <svg class="gicon-sm" viewBox="0 0 24 24" fill="none"><rect x="3" y="10" width="18" height="11" rx="1.5" stroke="currentColor" stroke-width="1.8"/><path d="M7 10V6a5 5 0 0110 0v4" stroke="currentColor" stroke-width="1.8"/></svg>
+            <h3>Administration</h3>
+          </div>
+          <div class="mchip"><span>Billing, insurance & TPA</span><span class="id">FR-11</span></div>
+          <div class="mchip"><span>Inventory & stores</span><span class="id">FR-12</span></div>
+          <div class="mchip"><span>HR & payroll</span><span class="id">FR-13</span></div>
+          <div class="mchip"><span>Finance & accounts</span><span class="id">FR-14</span></div>
+          <div class="mchip"><span>MIS dashboard & reporting</span><span class="id">FR-20</span></div>
+          <div class="mchip"><span>User & role management</span><span class="id">FR-26</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section style="padding-top:0;">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="eyebrow"><span class="dot"></span>National health stack</span>
+        <h2>Built on the ABDM ecosystem</h2>
+        <p>Facility, professional and patient identity are verified against India's national registries before a single record is created.</p>
+      </div>
+      <div class="integ-grid">
+        <div class="integ-card">
+          <svg class="gicon" viewBox="0 0 24 24" fill="none"><rect x="3" y="10" width="18" height="11" rx="1.5" stroke="currentColor" stroke-width="1.6"/><path d="M7 10V6a5 5 0 0110 0v4" stroke="currentColor" stroke-width="1.6"/><path d="M12 14v4M10 16h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <span class="id">01 · HFR</span>
+          <h3>Health Facility Registry</h3>
+          <p>Every hospital onboarded to HMIS is matched and verified against its HFR ID at registration, so downstream claims, referrals and reports carry a nationally recognised facility identity.</p>
+        </div>
+        <div class="integ-card">
+          <svg class="gicon" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.5" stroke="currentColor" stroke-width="1.6"/><path d="M5 21c0-4 3-6.5 7-6.5s7 2.5 7 6.5" stroke="currentColor" stroke-width="1.6"/></svg>
+          <span class="id">02 · HPR</span>
+          <h3>Healthcare Professional Registry</h3>
+          <p>Doctors and clinical staff are onboarded with licence details checked against the HPR, so only credentialed professionals can prescribe, operate or sign off clinical records.</p>
+        </div>
+        <div class="integ-card">
+          <svg class="gicon" viewBox="0 0 24 24" fill="none"><path d="M12 21s-7-4.5-7-10.5A5 5 0 0112 4a5 5 0 017 6.5C19 16.5 12 21 12 21z" stroke="currentColor" stroke-width="1.6"/><path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="id">03 · ABHA</span>
+          <h3>Ayushman Bharat Health Account</h3>
+          <p>Patients register once with an ABHA-linked ID, giving them a longitudinal, consent-based health record that follows them across facilities on the network.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="compliance">
+    <div class="compliance-inner">
+      <span class="compliance-label">Standards & compliance</span>
+      <div class="compliance-tags">
+        <span>Digital Personal Data Protection Act, 2023</span>
+        <span>NABH accreditation ready</span>
+        <span>HL7 FHIR R4</span>
+        <span>ICD-10 / SNOMED CT / LOINC</span>
+        <span>Bio-Medical Waste Rules, 2016</span>
+      </div>
+    </div>
+  </div>
+
+  <section>
+    <div class="wrap">
+      <div class="ctaband">
+        <svg class="cta-graphic" viewBox="0 0 260 260" fill="none"><circle cx="180" cy="70" r="140" fill="#86BC25" fill-opacity="0.3"/></svg>
+        <div>
+          <h2>Onboard your hospital in four steps</h2>
+          <p>Facility identity, HFR verification, infrastructure setup, and review — most facilities complete registration in under fifteen minutes.</p>
+        </div>
+        <button class="btn btn-accent" style="padding:13px 26px;font-size:15px;" onclick="showPage('register')">Start registration →</button>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="foot-inner">
+      <span>HMIS Hospital Management Information System</span>
+      <span>Built for government and empanelled hospital networks</span>
+    </div>
+  </footer>
+</div>
+
+<!-- ============ LOGIN PAGE ============ -->
+<div class="page" id="page-login">
+  <div class="login-shell">
+    <div class="login-left">
+      <div class="content">
+        <span class="eyebrow" style="background:rgba(134,188,37,.18);border-color:rgba(134,188,37,.3);color:#B7D98A;">Facility access</span>
+        <p class="login-quote">Every login is scoped to a <span>verified facility record</span> — and every action is audit-logged against it.</p>
+        <div class="trust-rows">
+          <div class="trust-row"><span class="ico">🔒</span> Role-based access control across all 27 modules</div>
+          <div class="trust-row"><span class="ico">🛡</span> TLS 1.2+ encryption, end-to-end audit trail</div>
+          <div class="trust-row"><span class="ico">🏥</span> Facility identity checked against HFR on every session</div>
+        </div>
+      </div>
+      <div class="rcard" style="position:static;width:300px;transform:none;background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.18);color:#fff;">
+        <div class="rcard-top">
+          <div><div class="rcard-title" style="color:#fff;">Sunrise District Hospital</div><div class="rcard-sub" style="color:#C7C7C7;">Session facility</div></div>
+          <span class="status-pill verified" style="background:rgba(134,188,37,.25);color:#C7EA8C;">Verified</span>
+        </div>
+        <div class="rcard-id" style="color:#C7C7C7;">HFR-ID IN0729004821</div>
+      </div>
+    </div>
+
+    <div class="login-right">
+      <div class="login-box">
+        <div class="brand" style="margin-bottom:30px;" onclick="showPage('landing')">
+          <div class="brand-mark"><div class="dgreen"></div></div>
+          <div><div class="brand-word">HMIS<span class="dot-accent">.</span></div><div class="brand-tag">Hospital Management Information System</div></div>
+        </div>
+        <h1 style="font-size:24px;font-weight:600;margin:0 0 6px;">Sign in</h1>
+        <p style="color:var(--text-muted);font-size:14px;margin:0 0 26px;">Access your facility's HMIS workspace.</p>
+
+        <div class="role-toggle">
+          <button class="active" onclick="setRole(this,'staff')">Facility staff</button>
+          <button onclick="setRole(this,'gov')">Government / auditor</button>
+        </div>
+
+        <div class="field">
+          <label>Employee ID or registered mobile</label>
+          <input type="text" placeholder="EMP-04821 or 98765 43210">
+        </div>
+        <div class="field">
+          <label>Password</label>
+          <input type="password" placeholder="Enter your password">
+        </div>
+        <div class="field-row">
+          <label style="display:flex;align-items:center;gap:7px;font-weight:400;color:var(--text-muted);"><input type="checkbox" style="width:auto;"> Keep me signed in</label>
+          <a href="#">Forgot password?</a>
+        </div>
+        <button class="btn btn-primary btn-block" onclick="showPage('dashboard')">Sign in</button>
+        <p class="otp-switch">Prefer a one-time code? <a href="#">Sign in with OTP</a></p>
+
+        <div class="login-divider">new to hmis</div>
+
+        <div class="reg-callout">
+          <div>
+            <p>Registering a hospital?</p>
+            <p>Verify your facility against HFR to get started.</p>
+          </div>
+          <button class="btn btn-ghost" style="white-space:nowrap;" onclick="showPage('register')">Register →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ REGISTER PAGE ============ -->
+<div class="page" id="page-register">
+  <div class="register-shell">
+    <div>
+      <div class="reg-header">
+        <span class="eyebrow"><span class="dot"></span>Hospital onboarding</span>
+        <h1>Register your facility</h1>
+        <p>Verify your hospital against the national Health Facility Registry, then complete its HMIS profile.</p>
+      </div>
+
+      <div class="stepper">
+        <div class="step active" id="tab-1" onclick="goStep(1)"><span class="step-num">01</span><div class="step-label">Facility identity</div></div>
+        <div class="step" id="tab-2" onclick="goStep(2)"><span class="step-num">02</span><div class="step-label">HFR verification</div></div>
+        <div class="step" id="tab-3" onclick="goStep(3)"><span class="step-num">03</span><div class="step-label">Infrastructure</div></div>
+        <div class="step" id="tab-4" onclick="goStep(4)"><span class="step-num">04</span><div class="step-label">Review & submit</div></div>
+      </div>
+
+      <div class="form-panel step-panel" id="panel-1">
+        <h2>Facility identity</h2>
+        <div class="grid2">
+          <div class="field" style="grid-column:1/-1;">
+            <label>Legal facility name</label>
+            <input type="text" id="in-name" placeholder="e.g. Sunrise District Hospital" oninput="syncPreview()">
+          </div>
+          <div class="field">
+            <label>Facility type</label>
+            <select id="in-type" onchange="syncPreview()">
+              <option>District hospital</option>
+              <option>Community health centre</option>
+              <option>Primary health centre</option>
+              <option>Multispecialty hospital</option>
+              <option>Diagnostic centre</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Ownership</label>
+            <select>
+              <option>Government</option>
+              <option>Private</option>
+              <option>Trust / not-for-profit</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>State</label>
+            <select><option>Rajasthan</option><option>Delhi</option><option>Maharashtra</option><option>Tamil Nadu</option></select>
+          </div>
+          <div class="field">
+            <label>District</label>
+            <input type="text" placeholder="e.g. Jodhpur">
+          </div>
+        </div>
+        <div class="form-actions">
+          <span></span>
+          <button class="btn btn-accent" onclick="goStep(2)">Continue to HFR verification →</button>
+        </div>
+      </div>
+
+      <div class="form-panel step-panel" id="panel-2" style="display:none;">
+        <h2>HFR verification</h2>
+        <p style="font-size:13.5px;color:var(--text-muted);margin-top:-14px;margin-bottom:18px;">Search your facility's Health Facility Registry ID, or look it up by registered name and district.</p>
+        <div class="field">
+          <label>HFR facility ID</label>
+          <div class="hfr-lookup">
+            <input type="text" id="in-hfr" placeholder="e.g. IN0729004821" class="mono">
+            <button class="btn btn-accent" onclick="lookupHFR()">Verify</button>
+          </div>
+        </div>
+        <div class="hfr-result" id="hfr-result">
+          <div class="hfr-result-top">
+            <span class="name" id="hfr-name">Sunrise District Hospital</span>
+            <span class="status-pill verified">Verified</span>
+          </div>
+          <div class="hfr-result-id" id="hfr-id-display">HFR-ID IN0729004821</div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-ghost" onclick="goStep(1)">← Back</button>
+          <button class="btn btn-accent" onclick="goStep(3)">Continue to infrastructure →</button>
+        </div>
+      </div>
+
+      <div class="form-panel step-panel" id="panel-3" style="display:none;">
+        <h2>Infrastructure</h2>
+        <div class="grid2">
+          <div class="field"><label>Total bed strength</label><input type="number" id="in-beds" placeholder="e.g. 220" oninput="syncPreview()"></div>
+          <div class="field"><label>ICU beds</label><input type="number" placeholder="e.g. 18"></div>
+          <div class="field"><label>Operation theatres</label><input type="number" placeholder="e.g. 4"></div>
+          <div class="field"><label>Buildings / blocks</label><input type="number" placeholder="e.g. 3"></div>
+        </div>
+        <div class="field">
+          <label>Modules to activate at go-live</label>
+          <select multiple style="height:100px;">
+            <option selected>Front office & registration</option>
+            <option selected>OPD management</option>
+            <option selected>IPD / ADT</option>
+            <option>Pharmacy</option>
+            <option>Laboratory</option>
+          </select>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-ghost" onclick="goStep(2)">← Back</button>
+          <button class="btn btn-accent" onclick="goStep(4)">Continue to review →</button>
+        </div>
+      </div>
+
+      <div class="form-panel step-panel" id="panel-4" style="display:none;">
+        <h2>Review & submit</h2>
+        <p style="font-size:13.5px;color:var(--text-muted);margin-top:-14px;">Confirm the details below. An HMIS administrator will activate your workspace within one business day of submission.</p>
+        <div class="field">
+          <label>Facility admin email</label>
+          <input type="email" placeholder="admin@sunrisehospital.in">
+        </div>
+        <div class="field">
+          <label>Facility admin mobile</label>
+          <input type="tel" placeholder="98765 43210">
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-ghost" onclick="goStep(3)">← Back</button>
+          <button class="btn btn-accent" onclick="submitReg()">Submit for activation →</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="preview-card">
+      <div class="preview-label">Live facility record</div>
+      <div class="live-rcard">
+        <div class="live-rcard-top">
+          <div>
+            <div class="live-rcard-title" id="pv-name">Your facility name</div>
+            <div class="live-rcard-sub" id="pv-type">Facility type</div>
+          </div>
+          <span class="status-pill pending" id="pv-status">Draft</span>
+        </div>
+        <hr>
+        <div class="lr-row"><span>HFR ID</span><span id="pv-hfr" class="mono">Not verified</span></div>
+        <div class="lr-row"><span>Bed strength</span><span id="pv-beds">—</span></div>
+        <div class="lr-row"><span>Registration stage</span><span id="pv-stage">Step 1 of 4</span></div>
+      </div>
+      <div class="checklist">
+        <div class="check-item" id="chk-1"><span class="check-dot">1</span> Facility identity captured</div>
+        <div class="check-item" id="chk-2"><span class="check-dot">2</span> HFR ID verified</div>
+        <div class="check-item" id="chk-3"><span class="check-dot">3</span> Infrastructure recorded</div>
+        <div class="check-item" id="chk-4"><span class="check-dot">4</span> Submitted for activation</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ DASHBOARD (post-login) ============ -->
+<div class="page" id="page-dashboard">
+  <div class="dash-shell">
+    <aside class="dash-side"></aside>
+
+    <main class="dash-main">
+      <div class="dash-topbar">
+        <div class="dash-greet">
+          <h1>Good morning, Priya</h1>
+          <p>Friday, 21 August 2026 · Sunrise District Hospital</p>
+        </div>
+        <div class="dash-top-actions">
+          <div class="dash-search"><span>⌕</span> Search patients, OPD ID…</div>
+          <div class="dash-icon-btn">🔔<span class="dot"></span></div>
+          <div class="dash-icon-btn">⚙</div>
+        </div>
+      </div>
+
+      <div class="dash-content">
+        <div class="dash-stats">
+          <div class="dstat">
+            <div class="dstat-top"><span class="dstat-label">OPD visits today</span><span class="dstat-ic" style="background:var(--brand-light);color:var(--brand-dark);">◎</span></div>
+            <div class="dstat-val">318</div>
+            <div class="dstat-delta up">↑ 12% vs yesterday</div>
+          </div>
+          <div class="dstat">
+            <div class="dstat-top"><span class="dstat-label">Bed occupancy</span><span class="dstat-ic" style="background:var(--brand-light);color:var(--brand-dark);">▤</span></div>
+            <div class="dstat-val">78%</div>
+            <div class="dstat-delta warn">172 of 220 beds occupied</div>
+          </div>
+          <div class="dstat">
+            <div class="dstat-top"><span class="dstat-label">Pending lab results</span><span class="dstat-ic" style="background:#F1F1EE;color:#5B5B5B;">⚗</span></div>
+            <div class="dstat-val">24</div>
+            <div class="dstat-delta warn">6 flagged urgent</div>
+          </div>
+          <div class="dstat">
+            <div class="dstat-top"><span class="dstat-label">Revenue today</span><span class="dstat-ic" style="background:var(--success-soft);color:var(--brand-dark);">₹</span></div>
+            <div class="dstat-val">₹4.2L</div>
+            <div class="dstat-delta up">↑ 8% vs yesterday</div>
+          </div>
+        </div>
+
+        <div class="dash-grid">
+          <div style="display:flex;flex-direction:column;gap:20px;">
+            <div class="panel">
+              <div class="panel-head"><h2>Live OPD queue</h2><a href="#" onclick="showPage('mod-opd');return false;">View all →</a></div>
+              <div class="queue-row">
+                <span class="queue-token">A-042</span>
+                <div><div class="queue-name">Rakesh Sharma</div><div class="queue-meta">Dr. Mehta · General medicine</div></div>
+                <span class="queue-status progress">In consultation</span>
+              </div>
+              <div class="queue-row">
+                <span class="queue-token">A-043</span>
+                <div><div class="queue-name">Sunita Devi</div><div class="queue-meta">Dr. Iyer · Gynaecology</div></div>
+                <span class="queue-status waiting">Waiting</span>
+              </div>
+              <div class="queue-row">
+                <span class="queue-token">A-044</span>
+                <div><div class="queue-name">Mohd. Aslam</div><div class="queue-meta">Dr. Mehta · General medicine</div></div>
+                <span class="queue-status waiting">Waiting</span>
+              </div>
+              <div class="queue-row">
+                <span class="queue-token">A-039</span>
+                <div><div class="queue-name">Kavita Rao</div><div class="queue-meta">Dr. Singh · Orthopaedics</div></div>
+                <span class="queue-status done">Completed</span>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head"><h2>Quick access</h2></div>
+              <div class="quick-grid">
+                <div class="quick-tile" onclick="showPage('mod-frontoffice')"><div class="ic">＋</div><div class="lbl">New registration</div></div>
+                <div class="quick-tile" onclick="showPage('mod-ipd')"><div class="ic">▤</div><div class="lbl">Admit patient</div></div>
+                <div class="quick-tile" onclick="showPage('mod-opd')"><div class="ic">⚗</div><div class="lbl">OPD queue</div></div>
+                <div class="quick-tile" onclick="showPage('mod-pharmacy')"><div class="ic">✛</div><div class="lbl">Dispense drug</div></div>
+                <div class="quick-tile"><div class="ic">₹</div><div class="lbl">Raise bill</div></div>
+                <div class="quick-tile"><div class="ic">▥</div><div class="lbl">Daily report</div></div>
+              </div>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:20px;">
+            <div class="panel">
+              <div class="panel-head"><h2>Ward occupancy</h2></div>
+              <div class="bed-row"><span class="bed-label">General ward</span><div class="bed-bar"><div class="bed-fill" style="width:82%;"></div></div><span class="bed-pct">82%</span></div>
+              <div class="bed-row"><span class="bed-label">ICU</span><div class="bed-bar"><div class="bed-fill" style="width:94%;background:var(--danger);"></div></div><span class="bed-pct">94%</span></div>
+              <div class="bed-row"><span class="bed-label">Maternity</span><div class="bed-bar"><div class="bed-fill" style="width:61%;"></div></div><span class="bed-pct">61%</span></div>
+              <div class="bed-row"><span class="bed-label">Paediatric</span><div class="bed-bar"><div class="bed-fill" style="width:45%;"></div></div><span class="bed-pct">45%</span></div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head"><h2>Alerts</h2></div>
+              <div class="alert-item">
+                <div class="alert-ic">⚗</div>
+                <div class="alert-txt"><p class="t">6 urgent lab results pending review</p><p class="s">Oldest order · 47 minutes</p></div>
+              </div>
+              <div class="alert-item">
+                <div class="alert-ic">✛</div>
+                <div class="alert-txt"><p class="t">Pharmacy stock low: IV fluids (RL)</p><p class="s">Central store · reorder recommended</p></div>
+              </div>
+              <div class="alert-item">
+                <div class="alert-ic">▤</div>
+                <div class="alert-txt"><p class="t">ICU at 94% occupancy</p><p class="s">2 beds remaining</p></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- ============ FR-01 FRONT OFFICE & REGISTRATION ============ -->
+<div class="page" id="page-mod-frontoffice">
+  <div class="dash-shell">
+    <aside class="dash-side"></aside>
+    <main class="dash-main">
+      <div class="dash-topbar">
+        <div class="dash-greet"><h1>Front office & registration</h1><p>Sunrise District Hospital · Registration counter 2</p></div>
+        <div class="dash-top-actions">
+          <div class="dash-icon-btn">🔔<span class="dot"></span></div>
+          <div class="dash-icon-btn">⚙</div>
+        </div>
+      </div>
+
+      <div class="dash-content">
+        <div class="mod-header">
+          <div><span class="mod-fr-tag">FR-01</span></div>
+        </div>
+
+        <div class="mod-body">
+          <div class="tab-bar">
+            <button class="tab-btn active" data-tab="search" onclick="showModTab(this,'fotab','search')">Search & appointments</button>
+            <button class="tab-btn" data-tab="register" onclick="showModTab(this,'fotab','register')">New registration</button>
+          </div>
+
+          <!-- TAB: Search & appointments -->
+          <div class="tab-panel active" id="fotab-search">
+            <div class="mod-grid">
+              <div>
+                <div class="panel" style="margin-bottom:20px;">
+                  <div class="panel-head"><h2>Patient search</h2></div>
+                  <div class="hfr-lookup" style="margin-bottom:16px;">
+                    <input type="text" placeholder="Search by UHID, mobile number, name or ABHA">
+                    <button class="btn btn-primary">Search</button>
+                  </div>
+                  <table class="data-table">
+                    <thead><tr><th>UHID</th><th>Name</th><th>Age / Gender</th><th>Mobile</th><th>Last visit</th><th></th></tr></thead>
+                    <tbody>
+                      <tr><td class="uhid">UHID-2024-08821</td><td>Rakesh Sharma</td><td>46 / M</td><td>98765 43210</td><td>3 days ago</td><td><button class="btn btn-ghost btn-sm" style="padding:6px 12px;font-size:12.5px;">Book appointment</button></td></tr>
+                      <tr><td class="uhid">UHID-2023-04417</td><td>Sunita Devi</td><td>32 / F</td><td>91234 56780</td><td>6 weeks ago</td><td><button class="btn btn-ghost btn-sm" style="padding:6px 12px;font-size:12.5px;">Book appointment</button></td></tr>
+                      <tr><td class="uhid">UHID-2026-00193</td><td>Mohd. Aslam</td><td>29 / M</td><td>99887 66554</td><td>Today</td><td><button class="btn btn-ghost btn-sm" style="padding:6px 12px;font-size:12.5px;">Book appointment</button></td></tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <div class="panel">
+                  <div class="panel-head"><h2>Book OPD appointment</h2></div>
+                  <div class="grid2">
+                    <div class="field"><label>Department</label>
+                      <select><option>General medicine</option><option>Orthopaedics</option><option>Gynaecology</option><option>Paediatrics</option><option>Cardiology</option></select>
+                    </div>
+                    <div class="field"><label>Doctor</label>
+                      <select><option>Dr. Mehta</option><option>Dr. Iyer</option><option>Dr. Singh</option><option>Any available</option></select>
+                    </div>
+                  </div>
+                  <div class="field"><label>Date</label><input type="date" value="2026-08-21"></div>
+                  <div class="mini-label" style="margin-top:4px;">Available slots</div>
+                  <div class="slot-grid">
+                    <button class="slot-btn" onclick="selectSlot(this,'09:00 AM')">09:00</button>
+                    <button class="slot-btn" onclick="selectSlot(this,'09:15 AM')">09:15</button>
+                    <button class="slot-btn booked" disabled>09:30</button>
+                    <button class="slot-btn" onclick="selectSlot(this,'09:45 AM')">09:45</button>
+                    <button class="slot-btn booked" disabled>10:00</button>
+                    <button class="slot-btn" onclick="selectSlot(this,'10:15 AM')">10:15</button>
+                    <button class="slot-btn" onclick="selectSlot(this,'10:30 AM')">10:30</button>
+                    <button class="slot-btn booked" disabled>10:45</button>
+                    <button class="slot-btn" onclick="selectSlot(this,'11:00 AM')">11:00</button>
+                    <button class="slot-btn" onclick="selectSlot(this,'11:15 AM')">11:15</button>
+                    <button class="slot-btn" onclick="selectSlot(this,'11:30 AM')">11:30</button>
+                    <button class="slot-btn booked" disabled>11:45</button>
+                  </div>
+                  <div class="form-actions" style="border-top:none;padding-top:8px;">
+                    <span></span>
+                    <button class="btn btn-accent" id="fo-confirm-btn" disabled onclick="confirmBooking()">Confirm booking →</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mod-side">
+                <div class="preview-card" style="position:static;">
+                  <div class="preview-label">Token preview</div>
+                  <div class="live-rcard">
+                    <div class="live-rcard-top">
+                      <div><div class="live-rcard-title" id="fo-pv-name">Rakesh Sharma</div><div class="live-rcard-sub">General medicine</div></div>
+                      <span class="status-pill verified">A-045</span>
+                    </div>
+                    <hr>
+                    <div class="kv-row"><span>Doctor</span><span>Dr. Mehta</span></div>
+                    <div class="kv-row"><span>Slot</span><span id="fo-pv-slot">Not selected</span></div>
+                    <div class="kv-row"><span>Registration fee</span><span>₹150 (paid)</span></div>
+                  </div>
+                </div>
+                <div class="panel">
+                  <div class="panel-head"><h2>Today at counter 2</h2></div>
+                  <div class="kv-row"><span>Registrations</span><span>58</span></div>
+                  <div class="kv-row"><span>Appointments booked</span><span>41</span></div>
+                  <div class="kv-row"><span>Walk-ins</span><span>17</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB: New registration -->
+          <div class="tab-panel" id="fotab-register">
+            <div class="mod-grid">
+              <div class="form-panel">
+                <h2>Patient demographics</h2>
+                <div class="grid2">
+                  <div class="field"><label>Full name</label><input id="fo-name" type="text" placeholder="As per ID proof" oninput="syncFOName()"></div>
+                  <div class="field"><label>Date of birth / Age</label><input type="date"></div>
+                  <div class="field"><label>Gender</label><select><option>Female</option><option>Male</option><option>Other</option></select></div>
+                  <div class="field"><label>Mobile number</label><input type="text" placeholder="10-digit mobile"></div>
+                  <div class="field"><label>Guardian / attendant name</label><input type="text"></div>
+                  <div class="field"><label>Blood group</label><select><option>Unknown</option><option>A+</option><option>B+</option><option>O+</option><option>AB+</option><option>A-</option><option>B-</option><option>O-</option><option>AB-</option></select></div>
+                  <div class="field"><label>ID proof type</label><select><option>Aadhaar</option><option>Voter ID</option><option>PAN</option><option>Passport</option></select></div>
+                  <div class="field"><label>ID proof number</label><input type="text"></div>
+                  <div class="field"><label>Referring doctor</label><input type="text" placeholder="Optional"></div>
+                  <div class="field"><label>Registration category</label>
+                    <select><option>General</option><option>Insurance</option><option>RGHS</option><option>CGHS</option><option>ESIC</option><option>Ayushman Bharat</option></select>
+                  </div>
+                </div>
+                <div class="field"><label>Address</label><textarea placeholder="Full residential address"></textarea></div>
+
+                <div class="form-section-label">ABHA linking</div>
+                <div class="hfr-lookup">
+                  <input id="fo-abha-input" type="text" placeholder="ABHA number or ABHA address">
+                  <button class="btn btn-ghost" onclick="verifyABHA()">Verify ABHA</button>
+                </div>
+                <div class="hfr-result" id="fo-abha-result">
+                  <div class="hfr-result-top"><span class="name" id="fo-abha-name">ABHA record found</span><span class="status-pill verified">Verified</span></div>
+                  <div class="hfr-result-id">Consent captured for linking OPD visit records</div>
+                </div>
+
+                <div class="form-actions">
+                  <button class="btn btn-ghost">Clear form</button>
+                  <button class="btn btn-accent" onclick="registerPatient()">Register patient & generate UHID →</button>
+                </div>
+              </div>
+
+              <div class="mod-side">
+                <div class="preview-card" style="position:static;">
+                  <div class="preview-label">New registration preview</div>
+                  <div class="live-rcard">
+                    <div class="live-rcard-top">
+                      <div><div class="live-rcard-title" id="fo-pv-name2">New patient</div><div class="live-rcard-sub">Category · General</div></div>
+                      <span class="status-pill pending" id="fo-pv-abha-pill">ABHA pending</span>
+                    </div>
+                    <hr>
+                    <div class="kv-row"><span>UHID</span><span id="fo-pv-uhid">Not generated</span></div>
+                    <div class="kv-row"><span>ABHA status</span><span id="fo-pv-abha">Not linked</span></div>
+                  </div>
+                </div>
+                <div class="hfr-result" id="fo-reg-confirm">
+                  <div class="hfr-result-top"><span class="name">Registration complete</span><span class="status-pill verified">Saved</span></div>
+                  <div class="hfr-result-id">UHID <span id="fo-reg-confirm-uhid"></span> generated. Proceed to book an appointment.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- ============ FR-02 OPD MANAGEMENT ============ -->
+<div class="page" id="page-mod-opd">
+  <div class="dash-shell">
+    <aside class="dash-side"></aside>
+    <main class="dash-main">
+      <div class="dash-topbar">
+        <div class="dash-greet"><h1>OPD management</h1><p>Sunrise District Hospital · Outpatient department</p></div>
+        <div class="dash-top-actions">
+          <div class="dash-icon-btn">🔔<span class="dot"></span></div>
+          <div class="dash-icon-btn">⚙</div>
+        </div>
+      </div>
+
+      <div class="dash-content">
+        <div class="mod-header"><div><span class="mod-fr-tag">FR-02</span></div></div>
+
+        <div class="mod-body">
+          <div class="tab-bar">
+            <button class="tab-btn active" data-tab="queue" onclick="showModTab(this,'opdtab','queue')">Live queue</button>
+            <button class="tab-btn" data-tab="consult" onclick="showModTab(this,'opdtab','consult')">Consultation</button>
+          </div>
+
+          <!-- TAB: Live queue -->
+          <div class="tab-panel active" id="opdtab-queue">
+            <div class="chip-row">
+              <button class="chip-btn active" onclick="toggleChip(this)">All doctors</button>
+              <button class="chip-btn" onclick="toggleChip(this)">Dr. Mehta</button>
+              <button class="chip-btn" onclick="toggleChip(this)">Dr. Iyer</button>
+              <button class="chip-btn" onclick="toggleChip(this)">Dr. Singh</button>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><h2>Doctor-wise, department-wise queue</h2><span style="font-size:12px;color:var(--text-faint);">Auto-refreshes every 30s</span></div>
+              <table class="data-table">
+                <thead><tr><th>Token</th><th>Patient</th><th>Doctor / department</th><th>Wait est.</th><th>Status</th><th></th></tr></thead>
+                <tbody>
+                  <tr><td class="uhid">A-042</td><td>Rakesh Sharma</td><td>Dr. Mehta · General medicine</td><td>—</td><td><span class="queue-status progress">In consultation</span></td><td><button class="btn btn-ghost" style="padding:6px 12px;font-size:12.5px;" onclick="startConsult('Rakesh Sharma','UHID-2024-08821 · 46 / M','Penicillin allergy')">Open</button></td></tr>
+                  <tr><td class="uhid">A-043</td><td>Sunita Devi</td><td>Dr. Iyer · Gynaecology</td><td>8 min</td><td><span class="queue-status waiting">Waiting</span></td><td><button class="btn btn-ghost" style="padding:6px 12px;font-size:12.5px;" onclick="startConsult('Sunita Devi','UHID-2023-04417 · 32 / F','')">Open</button></td></tr>
+                  <tr><td class="uhid">A-044</td><td>Mohd. Aslam</td><td>Dr. Mehta · General medicine</td><td>15 min</td><td><span class="queue-status waiting">Waiting</span></td><td><button class="btn btn-ghost" style="padding:6px 12px;font-size:12.5px;" onclick="startConsult('Mohd. Aslam','UHID-2026-00193 · 29 / M','')">Open</button></td></tr>
+                  <tr><td class="uhid">A-045</td><td>Kavita Rao</td><td>Dr. Singh · Orthopaedics</td><td>22 min</td><td><span class="queue-status waiting">Waiting</span></td><td><button class="btn btn-ghost" style="padding:6px 12px;font-size:12.5px;" onclick="startConsult('Kavita Rao','UHID-2022-01190 · 54 / F','NSAID allergy')">Open</button></td></tr>
+                  <tr><td class="uhid">A-039</td><td>Deepak Yadav</td><td>Dr. Singh · Orthopaedics</td><td>—</td><td><span class="queue-status done">Completed</span></td><td><button class="btn btn-ghost" style="padding:6px 12px;font-size:12.5px;" disabled>Open</button></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- TAB: Consultation -->
+          <div class="tab-panel" id="opdtab-consult">
+            <div class="patient-banner">
+              <div>
+                <div class="pb-name" id="opd-patient-name">Rakesh Sharma</div>
+                <div class="pb-meta" id="opd-patient-meta">UHID-2024-08821 · 46 / M</div>
+              </div>
+              <div class="pb-tags">
+                <span class="tag-pill danger" id="opd-patient-allergy"><span>Penicillin allergy</span></span>
+                <span class="tag-pill neutral">Token A-042</span>
+                <span class="tag-pill ok">HPR-verified doctor</span>
+              </div>
+            </div>
+
+            <div class="vitals-grid">
+              <div class="vital-box"><div class="v">128/82</div><div class="l">BP mmHg</div></div>
+              <div class="vital-box"><div class="v">78</div><div class="l">Pulse /min</div></div>
+              <div class="vital-box"><div class="v">98.4°F</div><div class="l">Temp</div></div>
+              <div class="vital-box"><div class="v">97%</div><div class="l">SpO2</div></div>
+              <div class="vital-box"><div class="v">168cm</div><div class="l">Height</div></div>
+              <div class="vital-box"><div class="v">74kg</div><div class="l">Weight</div></div>
+              <div class="vital-box"><div class="v">26.2</div><div class="l">BMI</div></div>
+            </div>
+
+            <div class="mod-grid">
+              <div>
+                <div class="panel" style="margin-bottom:20px;">
+                  <div class="panel-head"><h2>Clinical notes</h2></div>
+                  <div class="field"><label>Chief complaints</label><textarea>Fever and body ache since 3 days, mild cough.</textarea></div>
+                  <div class="field"><label>History</label><textarea>No known comorbidities. Not on regular medication.</textarea></div>
+                  <div class="field"><label>Examination findings</label><textarea>Throat mildly congested. Chest clear on auscultation.</textarea></div>
+                  <div class="grid2">
+                    <div class="field"><label>Diagnosis (ICD-10)</label><input type="text" value="J06.9 — Acute upper respiratory infection"></div>
+                    <div class="field"><label>Treatment plan</label><input type="text" value="Symptomatic management, review in 5 days"></div>
+                  </div>
+                </div>
+
+                <div class="panel">
+                  <div class="panel-head"><h2>E-prescription</h2><button class="btn btn-ghost" style="padding:6px 12px;font-size:12.5px;">+ Add drug</button></div>
+                  <div class="alert-banner danger"><span class="ic">⚠</span><div><b>Interaction alert —</b> Amoxicillin flagged against patient's recorded penicillin allergy. Consider an alternative antibiotic before dispensing.</div></div>
+                  <table class="rx-table">
+                    <thead><tr><th>Drug</th><th>Dosage</th><th>Frequency</th><th>Duration</th></tr></thead>
+                    <tbody>
+                      <tr><td>Paracetamol 650mg</td><td>1 tab</td><td>TID after food</td><td>5 days</td></tr>
+                      <tr><td>Cetirizine 10mg</td><td>1 tab</td><td>OD at night</td><td>5 days</td></tr>
+                      <tr><td style="color:var(--danger);">Amoxicillin 500mg</td><td>1 cap</td><td>BID after food</td><td>5 days</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="mod-side">
+                <div class="panel">
+                  <div class="panel-head"><h2>Orders (CPOE)</h2></div>
+                  <button class="btn btn-ghost btn-block" style="margin-bottom:8px;">+ Lab order</button>
+                  <button class="btn btn-ghost btn-block" style="margin-bottom:8px;">+ Radiology order</button>
+                  <button class="btn btn-ghost btn-block">+ Procedure order</button>
+                </div>
+                <div class="panel">
+                  <div class="panel-head"><h2>Follow-up</h2></div>
+                  <div class="field"><label>Schedule follow-up</label><input type="date"></div>
+                  <div class="field"><label>Refer to specialist</label><select><option>None</option><option>ENT</option><option>Pulmonology</option><option>General surgery</option></select></div>
+                </div>
+                <button class="btn btn-accent btn-block" onclick="savePrescription()">Save & print prescription</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- ============ FR-03 IPD / ADT ============ -->
+<div class="page" id="page-mod-ipd">
+  <div class="dash-shell">
+    <aside class="dash-side"></aside>
+    <main class="dash-main">
+      <div class="dash-topbar">
+        <div class="dash-greet"><h1>IPD / bed management</h1><p>Sunrise District Hospital · Admission, discharge & transfer</p></div>
+        <div class="dash-top-actions">
+          <div class="dash-icon-btn">🔔<span class="dot"></span></div>
+          <div class="dash-icon-btn">⚙</div>
+        </div>
+      </div>
+
+      <div class="dash-content">
+        <div class="mod-header"><div><span class="mod-fr-tag">FR-03</span></div></div>
+
+        <div class="mod-body">
+          <div class="tab-bar">
+            <button class="tab-btn active" data-tab="beds" onclick="showModTab(this,'ipdtab','beds')">Bed dashboard</button>
+            <button class="tab-btn" data-tab="admit" onclick="showModTab(this,'ipdtab','admit')">Admission</button>
+            <button class="tab-btn" data-tab="discharge" onclick="showModTab(this,'ipdtab','discharge')">Discharge</button>
+          </div>
+
+          <!-- TAB: Bed dashboard -->
+          <div class="tab-panel active" id="ipdtab-beds">
+            <div class="legend-row">
+              <span><span class="legend-dot" style="background:#43B02A;"></span>Vacant</span>
+              <span><span class="legend-dot" style="background:#8C8C8C;"></span>Occupied</span>
+              <span><span class="legend-dot" style="background:#C1433C;"></span>ICU / critical</span>
+              <span><span class="legend-dot" style="background:#C99A00;"></span>Blocked (maintenance / cleaning)</span>
+            </div>
+
+            <div class="ward-block">
+              <div class="ward-block-head"><h3>General ward</h3><span>18 of 22 occupied</span></div>
+              <div class="bed-grid">
+                <div class="bed-tile occupied"><span class="bno">GW-101</span><span class="bst">Occupied</span></div>
+                <div class="bed-tile occupied"><span class="bno">GW-102</span><span class="bst">Occupied</span></div>
+                <div class="bed-tile vacant"><span class="bno">GW-103</span><span class="bst">Vacant</span></div>
+                <div class="bed-tile occupied"><span class="bno">GW-104</span><span class="bst">Occupied</span></div>
+                <div class="bed-tile blocked"><span class="bno">GW-105</span><span class="bst">Cleaning</span></div>
+                <div class="bed-tile occupied"><span class="bno">GW-106</span><span class="bst">Occupied</span></div>
+                <div class="bed-tile occupied"><span class="bno">GW-107</span><span class="bst">Occupied</span></div>
+                <div class="bed-tile vacant"><span class="bno">GW-108</span><span class="bst">Vacant</span></div>
+                <div class="bed-tile occupied"><span class="bno">GW-109</span><span class="bst">Occupied</span></div>
+                <div class="bed-tile occupied"><span class="bno">GW-110</span><span class="bst">Occupied</span></div>
+              </div>
+            </div>
+
+            <div class="ward-block">
+              <div class="ward-block-head"><h3>ICU</h3><span>15 of 16 occupied — 2 beds remaining</span></div>
+              <div class="bed-grid">
+                <div class="bed-tile critical"><span class="bno">ICU-01</span><span class="bst">Critical</span></div>
+                <div class="bed-tile critical"><span class="bno">ICU-02</span><span class="bst">Critical</span></div>
+                <div class="bed-tile occupied"><span class="bno">ICU-03</span><span class="bst">Occupied</span></div>
+                <div class="bed-tile critical"><span class="bno">ICU-04</span><span class="bst">Critical</span></div>
+                <div class="bed-tile occupied"><span class="bno">ICU-05</span><span class="bst">Occupied</span></div>
+                <div class="bed-tile vacant"><span class="bno">ICU-06</span><span class="bst">Vacant</span></div>
+                <div class="bed-tile occupied"><span class="bno">ICU-07</span><span class="bst">Occupied</span></div>
+                <div class="bed-tile blocked"><span class="bno">ICU-08</span><span class="bst">Maint.</span></div>
+              </div>
+            </div>
+
+            <div class="ward-block">
+              <div class="ward-block-head"><h3>Maternity</h3><span>11 of 18 occupied</span></div>
+              <div class="bed-grid">
+                <div class="bed-tile occupied"><span class="bno">MAT-01</span><span class="bst">Occupied</span></div>
+                <div class="bed-tile vacant"><span class="bno">MAT-02</span><span class="bst">Vacant</span></div>
+                <div class="bed-tile vacant"><span class="bno">MAT-03</span><span class="bst">Vacant</span></div>
+                <div class="bed-tile occupied"><span class="bno">MAT-04</span><span class="bst">Occupied</span></div>
+                <div class="bed-tile occupied"><span class="bno">MAT-05</span><span class="bst">Occupied</span></div>
+                <div class="bed-tile vacant"><span class="bno">MAT-06</span><span class="bst">Vacant</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB: Admission -->
+          <div class="tab-panel" id="ipdtab-admit">
+            <div class="mod-grid">
+              <div class="form-panel">
+                <h2>Admit patient</h2>
+                <div class="field"><label>Patient (UHID / mobile / name)</label><input type="text" placeholder="Search registered patient" value="Kavita Rao — UHID-2022-01190"></div>
+                <div class="form-section-label">Allocation</div>
+                <div class="grid2">
+                  <div class="field"><label>Ward</label><select><option>General ward</option><option>ICU</option><option>Maternity</option><option>Paediatric</option></select></div>
+                  <div class="field"><label>Room category</label><select><option>General</option><option>Semi-private</option><option>Private</option><option>Deluxe</option></select></div>
+                  <div class="field"><label>Bed</label><select><option>GW-103 (Vacant)</option><option>GW-108 (Vacant)</option></select></div>
+                  <div class="field"><label>Admission type</label><select><option>Planned</option><option>Emergency</option></select></div>
+                </div>
+                <div class="form-section-label">Clinical & financial</div>
+                <div class="grid2">
+                  <div class="field"><label>Admitting doctor</label><select><option>Dr. Singh — Orthopaedics</option><option>Dr. Mehta — General medicine</option><option>Dr. Iyer — Gynaecology</option></select></div>
+                  <div class="field"><label>Deposit amount</label><input type="text" value="₹15,000"></div>
+                </div>
+                <div class="field" style="display:flex;align-items:center;gap:10px;">
+                  <input type="checkbox" id="ipd-consent" checked style="width:auto;">
+                  <label for="ipd-consent" style="margin:0;">Patient / guardian consent form captured</label>
+                </div>
+                <div class="form-actions">
+                  <button class="btn btn-ghost">Cancel</button>
+                  <button class="btn btn-accent" onclick="admitPatient()">Admit patient →</button>
+                </div>
+                <div class="hfr-result" id="ipd-admit-confirm">
+                  <div class="hfr-result-top"><span class="name">Admission confirmed</span><span class="status-pill verified">Bed allocated</span></div>
+                  <div class="hfr-result-id">Admission ID <span id="ipd-admit-id"></span> · Bed GW-103 · Interim billing started.</div>
+                </div>
+              </div>
+              <div class="mod-side">
+                <div class="panel">
+                  <div class="panel-head"><h2>Doctor's order sheet</h2></div>
+                  <div class="kv-row"><span>Diet</span><span>Diabetic, soft</span></div>
+                  <div class="kv-row"><span>IV fluids</span><span>NS @ 75ml/hr</span></div>
+                  <div class="kv-row"><span>Investigations</span><span>CBC, X-ray knee</span></div>
+                  <div class="kv-row"><span>Nursing ack.</span><span class="tag-pill ok">Acknowledged</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB: Discharge -->
+          <div class="tab-panel" id="ipdtab-discharge">
+            <div class="mod-grid">
+              <div class="form-panel">
+                <h2>Discharge summary</h2>
+                <div class="grid2">
+                  <div class="field"><label>Patient</label><input type="text" value="Kavita Rao — Bed GW-103" disabled></div>
+                  <div class="field"><label>Discharge type</label><select><option>Routine</option><option>LAMA</option><option>Transfer-out</option><option>Death</option></select></div>
+                </div>
+                <div class="field"><label>Diagnosis</label><input type="text" value="Right knee osteoarthritis, post arthroscopic debridement"></div>
+                <div class="field"><label>Treatment given</label><textarea>Arthroscopic debridement under spinal anaesthesia; physiotherapy initiated POD-1.</textarea></div>
+                <div class="field"><label>Condition at discharge</label><input type="text" value="Stable, ambulant with walker support"></div>
+                <div class="field"><label>Follow-up advice</label><textarea>Review in OPD after 10 days for suture removal. Continue physiotherapy.</textarea></div>
+                <div class="form-section-label">Discharge medication</div>
+                <table class="rx-table">
+                  <thead><tr><th>Drug</th><th>Dosage</th><th>Frequency</th><th>Duration</th></tr></thead>
+                  <tbody>
+                    <tr><td>Paracetamol 650mg</td><td>1 tab</td><td>SOS for pain</td><td>7 days</td></tr>
+                    <tr><td>Calcium + Vit D3</td><td>1 tab</td><td>OD</td><td>30 days</td></tr>
+                  </tbody>
+                </table>
+                <div class="form-actions">
+                  <button class="btn btn-ghost">Save draft</button>
+                  <button class="btn btn-accent" onclick="generateDischarge()">Generate discharge summary →</button>
+                </div>
+                <div class="hfr-result" id="ipd-discharge-confirm">
+                  <div class="hfr-result-top"><span class="name">Discharge summary generated</span><span class="status-pill verified">E-signed</span></div>
+                  <div class="hfr-result-id">Final bill triggered and reconciled against deposit. Ready for print / ABHA record.</div>
+                </div>
+              </div>
+              <div class="mod-side">
+                <div class="panel">
+                  <div class="panel-head"><h2>Billing reconciliation</h2></div>
+                  <div class="kv-row"><span>Deposit paid</span><span>₹15,000</span></div>
+                  <div class="kv-row"><span>Room & nursing charges</span><span>₹9,200</span></div>
+                  <div class="kv-row"><span>OT & procedure charges</span><span>₹18,500</span></div>
+                  <div class="kv-row"><span>Pharmacy charges</span><span>₹2,140</span></div>
+                  <div class="kv-row"><span>Balance due</span><span style="color:var(--danger);">₹14,840</span></div>
+                  <button class="btn btn-primary btn-block" style="margin-top:14px;">Generate final bill</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- ============ FR-08 PHARMACY & DRUG STORE ============ -->
+<div class="page" id="page-mod-pharmacy">
+  <div class="dash-shell">
+    <aside class="dash-side"></aside>
+    <main class="dash-main">
+      <div class="dash-topbar">
+        <div class="dash-greet"><h1>Pharmacy & drug store</h1><p>Sunrise District Hospital · Central pharmacy counter</p></div>
+        <div class="dash-top-actions">
+          <div class="dash-icon-btn">🔔<span class="dot"></span></div>
+          <div class="dash-icon-btn">⚙</div>
+        </div>
+      </div>
+
+      <div class="dash-content">
+        <div class="mod-header"><div><span class="mod-fr-tag">FR-08</span></div></div>
+
+        <div class="mod-body">
+          <div class="tab-bar">
+            <button class="tab-btn active" data-tab="dispense" onclick="showModTab(this,'pharmtab','dispense')">Dispense</button>
+            <button class="tab-btn" data-tab="stock" onclick="showModTab(this,'pharmtab','stock')">Stock ledger</button>
+            <button class="tab-btn" data-tab="indent" onclick="showModTab(this,'pharmtab','indent')">Ward indents</button>
+          </div>
+
+          <!-- TAB: Dispense -->
+          <div class="tab-panel active" id="pharmtab-dispense">
+            <div class="mod-grid">
+              <div>
+                <div class="panel" style="margin-bottom:20px;">
+                  <div class="panel-head"><h2>Prescription lookup</h2></div>
+                  <div class="hfr-lookup">
+                    <input type="text" placeholder="UHID, prescription number or token" value="A-042 · Rakesh Sharma">
+                    <button class="btn btn-primary" onclick="lookupRx()">Search</button>
+                  </div>
+                </div>
+
+                <div class="panel" id="pharm-rx-result" style="display:none;">
+                  <div class="panel-head"><h2>Rx-2026-08421 — Rakesh Sharma</h2><span class="tag-pill neutral">Dr. Mehta</span></div>
+                  <div class="alert-banner danger"><span class="ic">⚠</span><div><b>Allergy alert —</b> Patient has a recorded penicillin allergy. Amoxicillin is flagged; confirm with the prescribing doctor before dispensing.</div></div>
+                  <table class="rx-table">
+                    <thead><tr><th>Drug</th><th>Batch (FEFO)</th><th>Qty</th><th>Stock</th><th></th></tr></thead>
+                    <tbody>
+                      <tr><td>Paracetamol 650mg</td><td class="uhid">B2409-A · Exp 03/2027</td><td>15 tabs</td><td class="tag-pill ok">In stock</td><td><input type="checkbox" checked style="width:auto;"></td></tr>
+                      <tr><td>Cetirizine 10mg</td><td class="uhid">B2311-C · Exp 11/2026</td><td>5 tabs</td><td class="tag-pill ok">In stock</td><td><input type="checkbox" checked style="width:auto;"></td></tr>
+                      <tr><td style="color:var(--danger);">Amoxicillin 500mg</td><td class="uhid">B2405-B · Exp 06/2027</td><td>10 caps</td><td class="tag-pill warn">Confirm allergy</td><td><input type="checkbox" style="width:auto;"></td></tr>
+                    </tbody>
+                  </table>
+                  <div class="form-actions">
+                    <span style="font-size:12.5px;color:var(--text-muted);">Pharmacy charge: ₹186 — will post to central OPD bill</span>
+                    <button class="btn btn-accent" onclick="dispenseRx()">Dispense & deduct stock →</button>
+                  </div>
+                </div>
+                <div class="empty-note" id="pharm-empty-note">Search a prescription above to begin dispensing.</div>
+              </div>
+
+              <div class="mod-side">
+                <div class="panel">
+                  <div class="panel-head"><h2>Today at this counter</h2></div>
+                  <div class="kv-row"><span>Prescriptions dispensed</span><span>142</span></div>
+                  <div class="kv-row"><span>Ward indents fulfilled</span><span>9</span></div>
+                  <div class="kv-row"><span>Narcotic register entries</span><span>3</span></div>
+                </div>
+                <div class="panel">
+                  <div class="panel-head"><h2>Alerts</h2></div>
+                  <div class="alert-item"><div class="alert-ic">⚠</div><div class="alert-txt"><p class="t">4 items near expiry (&lt;60 days)</p><p class="s">Review stock ledger</p></div></div>
+                  <div class="alert-item"><div class="alert-ic">📦</div><div class="alert-txt"><p class="t">3 items below reorder level</p><p class="s">Purchase indent recommended</p></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB: Stock ledger -->
+          <div class="tab-panel" id="pharmtab-stock">
+            <div class="panel" style="margin-bottom:20px;">
+              <div class="panel-head"><h2>Batch-wise, expiry-wise stock</h2></div>
+              <table class="data-table">
+                <thead><tr><th>Drug</th><th>Batch no.</th><th>Expiry</th><th>Qty in stock</th><th>Reorder level</th><th>Status</th></tr></thead>
+                <tbody>
+                  <tr><td>IV Fluid — Ringer Lactate</td><td class="uhid">B2312-RL</td><td>Feb 2027</td><td>34</td><td>150</td><td><span class="tag-pill low">Low stock</span></td></tr>
+                  <tr><td>Amoxicillin 500mg</td><td class="uhid">B2405-B</td><td>Jun 2027</td><td>210</td><td>100</td><td><span class="tag-pill ok">OK</span></td></tr>
+                  <tr><td>Insulin Glargine</td><td class="uhid">B2401-IG</td><td>Oct 2026</td><td>28</td><td>25</td><td><span class="tag-pill warn">Near expiry</span></td></tr>
+                  <tr><td>Cetirizine 10mg</td><td class="uhid">B2311-C</td><td>Nov 2026</td><td>560</td><td>200</td><td><span class="tag-pill ok">OK</span></td></tr>
+                  <tr><td>Paracetamol 650mg</td><td class="uhid">B2409-A</td><td>Mar 2027</td><td>1,240</td><td>500</td><td><span class="tag-pill ok">OK</span></td></tr>
+                  <tr><td>Tramadol 50mg (Sch. X)</td><td class="uhid">B2402-TR</td><td>Aug 2027</td><td>85</td><td>50</td><td><span class="tag-pill ok">OK</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="alert-banner warn"><span class="ic">🔒</span><div><b>Narcotics & psychotropics register —</b> Tramadol 50mg and 2 other Schedule X items are tracked in a separate audit-logged register per statutory requirement. <a href="#" style="color:#6b5500;font-weight:600;text-decoration:underline;">Open register</a></div></div>
+          </div>
+
+          <!-- TAB: Ward indents -->
+          <div class="tab-panel" id="pharmtab-indent">
+            <div class="panel">
+              <div class="panel-head"><h2>Ward-wise indents</h2><button class="btn btn-accent" style="padding:8px 16px;font-size:13px;">+ New indent</button></div>
+              <table class="data-table">
+                <thead><tr><th>Ward</th><th>Requested by</th><th>Items</th><th>Status</th><th>Date</th></tr></thead>
+                <tbody>
+                  <tr><td>ICU</td><td>Nurse in-charge, ICU</td><td>Norepinephrine, IV cannula (18G)</td><td><span class="tag-pill warn">Pending</span></td><td>Today, 08:10</td></tr>
+                  <tr><td>General ward</td><td>Nurse in-charge, GW</td><td>Paracetamol IV, NS 500ml</td><td><span class="tag-pill ok">Issued</span></td><td>Today, 07:40</td></tr>
+                  <tr><td>Maternity</td><td>Nurse in-charge, Maternity</td><td>Oxytocin, Misoprostol</td><td><span class="tag-pill ok">Issued</span></td><td>Yesterday</td></tr>
+                  <tr><td>Emergency</td><td>Duty nurse, Casualty</td><td>Adrenaline, Atropine</td><td><span class="tag-pill neutral">Returned (unused)</span></td><td>Yesterday</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script>
+  const SIDEBAR_GROUPS = [
+    {label:'Overview', items:[
+      {key:'dashboard', label:'Dashboard', ic:'◈'},
+      {key:'mod-opd', label:'Queue & tokens', ic:'◷', badge:'12'}
+    ]},
+    {label:'Clinical', items:[
+      {key:'mod-frontoffice', label:'Front office & registration', ic:'＋'},
+      {key:'mod-opd', label:'OPD management', ic:'◎'},
+      {key:'mod-ipd', label:'IPD / bed management', ic:'▤'},
+      {key:'mod-emergency', label:'Emergency & casualty', ic:'✚', disabled:true},
+      {key:'mod-ot', label:'Operation theatre', ic:'⌗', disabled:true}
+    ]},
+    {label:'Diagnostics & pharmacy', items:[
+      {key:'mod-lab', label:'Laboratory (LIS)', ic:'⚗', disabled:true},
+      {key:'mod-radiology', label:'Radiology / PACS', ic:'▣', disabled:true},
+      {key:'mod-pharmacy', label:'Pharmacy', ic:'✛'}
+    ]},
+    {label:'Administration', items:[
+      {key:'mod-billing', label:'Billing & insurance', ic:'₹', disabled:true},
+      {key:'mod-inventory', label:'Inventory & stores', ic:'▦', disabled:true},
+      {key:'mod-mis', label:'MIS & reports', ic:'▥', disabled:true},
+      {key:'mod-users', label:'Users & roles', ic:'☺', disabled:true}
+    ]}
+  ];
+  function buildSidebar(activeKey){
+    let groups = SIDEBAR_GROUPS.map(g=>{
+      let items = g.items.map(it=>{
+        if(it.disabled){
+          return `<div class="dash-nav-item disabled" title="Coming soon"><span class="ic">${it.ic}</span> ${it.label}</div>`;
+        }
+        const cls = it.key===activeKey ? 'dash-nav-item active' : 'dash-nav-item';
+        const badge = it.badge ? `<span class="badge">${it.badge}</span>` : '';
+        return `<div class="${cls}" onclick="showPage('${it.key}')"><span class="ic">${it.ic}</span> ${it.label} ${badge}</div>`;
+      }).join('');
+      return `<div class="dash-nav-group"><div class="dash-nav-label">${g.label}</div>${items}</div>`;
+    }).join('');
+    return `
+      <div class="dash-brand" onclick="showPage('landing')">
+        <div class="brand-mark"><div class="dgreen"></div></div>
+        <div><div class="brand-word">HMIS<span class="dot-accent">.</span></div><div class="brand-tag">Facility workspace</div></div>
+      </div>
+      <div class="dash-facility">
+        <div class="name">Sunrise District Hospital</div>
+        <div class="hfr">HFR-ID IN0729004821</div>
+        <span class="status-pill verified">Verified facility</span>
+      </div>
+      <nav class="dash-nav">${groups}</nav>
+      <div class="dash-user">
+        <div class="av">PK</div>
+        <div><div class="name">Priya Kulkarni</div><div class="role">Front desk executive</div></div>
+        <span class="dash-logout" onclick="showPage('login')" title="Sign out">⏻</span>
+      </div>`;
+  }
+  function renderSidebars(activeKey){
+    document.querySelectorAll('.dash-side').forEach(el=>{ el.innerHTML = buildSidebar(activeKey); });
+  }
+  function showPage(id){
+    document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+    document.getElementById('page-'+id).classList.add('active');
+    if(document.getElementById('page-'+id).querySelector('.dash-side')){
+      renderSidebars(id);
+    }
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  function showModTab(btn, prefix, tab){
+    const wrap = btn.closest('.mod-body');
+    wrap.querySelectorAll(':scope > .tab-panel, :scope .tab-panel').forEach(p=>p.classList.remove('active'));
+    document.getElementById(prefix+'-'+tab).classList.add('active');
+    btn.parentElement.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  function toggleChip(btn){
+    btn.parentElement.querySelectorAll('.chip-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+
+  /* ---- FR-01 Front office & registration ---- */
+  function selectSlot(btn, time){
+    document.querySelectorAll('#page-mod-frontoffice .slot-btn').forEach(b=>b.classList.remove('selected'));
+    btn.classList.add('selected');
+    document.getElementById('fo-pv-slot').textContent = time;
+    document.getElementById('fo-confirm-btn').removeAttribute('disabled');
+  }
+  function confirmBooking(){
+    alert('Appointment confirmed. Token slip can be printed at the front desk.');
+  }
+  function syncFOName(){
+    const v = document.getElementById('fo-name').value;
+    document.getElementById('fo-pv-name2').textContent = v || 'New patient';
+  }
+  function verifyABHA(){
+    const val = document.getElementById('fo-abha-input').value.trim();
+    if(!val){ return; }
+    document.getElementById('fo-abha-result').classList.add('show');
+    document.getElementById('fo-pv-abha').textContent = 'Linked';
+    const pill = document.getElementById('fo-pv-abha-pill');
+    pill.textContent = 'ABHA linked'; pill.classList.remove('pending'); pill.classList.add('verified');
+  }
+  function registerPatient(){
+    const uhid = 'UHID-2026-'+Math.floor(10000+Math.random()*89999);
+    document.getElementById('fo-pv-uhid').textContent = uhid;
+    document.getElementById('fo-reg-confirm-uhid').textContent = uhid;
+    document.getElementById('fo-reg-confirm').classList.add('show');
+  }
+
+  /* ---- FR-02 OPD management ---- */
+  function startConsult(name, meta, allergy){
+    document.getElementById('opd-patient-name').textContent = name;
+    document.getElementById('opd-patient-meta').textContent = meta;
+    const tag = document.getElementById('opd-patient-allergy');
+    if(allergy){ tag.style.display='inline-flex'; tag.querySelector('span').textContent = allergy; }
+    else{ tag.style.display='none'; }
+    const tabBtn = document.querySelector('#page-mod-opd .tab-bar .tab-btn[data-tab="consult"]');
+    showModTab(tabBtn, 'opdtab', 'consult');
+  }
+  function savePrescription(){
+    alert('Prescription saved and queued for printing / ABHA-linked record.');
+  }
+
+  /* ---- FR-03 IPD / ADT ---- */
+  function admitPatient(){
+    document.getElementById('ipd-admit-confirm').classList.add('show');
+    document.getElementById('ipd-admit-id').textContent = 'ADM-'+Math.floor(1000+Math.random()*8999);
+  }
+  function generateDischarge(){
+    document.getElementById('ipd-discharge-confirm').classList.add('show');
+  }
+
+  /* ---- FR-08 Pharmacy ---- */
+  function lookupRx(){
+    document.getElementById('pharm-rx-result').style.display = 'block';
+    document.getElementById('pharm-empty-note').style.display = 'none';
+  }
+  function dispenseRx(){
+    alert('Stock deducted (FEFO batch) and pharmacy charges posted to the patient bill.');
+  }
+  function setRole(btn,role){
+    document.querySelectorAll('.role-toggle button').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  let currentStep = 1;
+  function goStep(n){
+    document.querySelectorAll('.step-panel').forEach(p=>p.style.display='none');
+    document.getElementById('panel-'+n).style.display='block';
+    document.querySelectorAll('.step').forEach((s,i)=>{
+      s.classList.remove('active','done');
+      if(i+1 < n) s.classList.add('done');
+      if(i+1 === n) s.classList.add('active');
+    });
+    currentStep = n;
+    document.getElementById('pv-stage').textContent = 'Step '+n+' of 4';
+    for(let i=1;i<=4;i++){
+      document.getElementById('chk-'+i).classList.toggle('done', i < n);
+    }
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  function syncPreview(){
+    const name = document.getElementById('in-name').value || 'Your facility name';
+    const type = document.getElementById('in-type').value;
+    const beds = document.getElementById('in-beds') ? document.getElementById('in-beds').value : '';
+    document.getElementById('pv-name').textContent = name;
+    document.getElementById('pv-type').textContent = type;
+    document.getElementById('pv-beds').textContent = beds ? beds+' beds' : '—';
+  }
+  function lookupHFR(){
+    const val = document.getElementById('in-hfr').value.trim();
+    if(!val){ return; }
+    document.getElementById('hfr-name').textContent = document.getElementById('in-name').value || 'Sunrise District Hospital';
+    document.getElementById('hfr-id-display').textContent = 'HFR-ID '+val.toUpperCase();
+    document.getElementById('hfr-result').classList.add('show');
+    document.getElementById('pv-hfr').textContent = val.toUpperCase();
+    document.getElementById('pv-status').textContent = 'Verified';
+    document.getElementById('pv-status').classList.remove('pending');
+    document.getElementById('pv-status').classList.add('verified');
+    document.getElementById('chk-2').classList.add('done');
+  }
+  function submitReg(){
+    document.getElementById('chk-4').classList.add('done');
+    alert('Registration submitted. An HMIS administrator will review and activate this facility.');
+  }
+</script>
+
+</body>
+</html>
