@@ -7,6 +7,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -41,12 +43,14 @@ public class MasterWriteController {
     }
 
     @PostMapping("/{entity}")
-    @Operation(summary = "crudadd parity: create a master record (id from per-table sequence unless supplied)")
+    @Operation(summary = "crudadd parity: create a master record (id from per-table sequence; only unitmaster accepts an id, and only the caller's own unit)")
     public ResponseEntity<MasterEntityBase> create(
             @PathVariable String entity,
             @RequestBody(required = false) JsonNode body,
-            @RequestParam(required = false) Long unitId) {
-        MasterEntityBase saved = useCase.create(entity, body, unitId);
+            @RequestParam(required = false) Long unitId,
+            @AuthenticationPrincipal Jwt jwt) {
+        Long callerUnitId = jwt != null && jwt.getClaim("unit") instanceof Number n ? n.longValue() : null;
+        MasterEntityBase saved = useCase.create(entity, body, unitId, callerUnitId);
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
 

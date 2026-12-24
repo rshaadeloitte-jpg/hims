@@ -22,6 +22,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doReturn;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -61,6 +62,21 @@ class MasterWriteControllerTest {
                 .andExpect(jsonPath("$.id").value(501))
                 .andExpect(jsonPath("$.code").value("U1"))
                 .andExpect(jsonPath("$.name").value("Unit One"));
+    }
+
+    @Test
+    void create_ownUnitId_comesFromTheTokenNotTheRequest() throws Exception {
+        String body = "{\"id\":1002,\"code\":\"U1\",\"name\":\"Unit One\"}";
+        mockMvc.perform(post("/api/v1/masters/unitmaster")
+                        .with(jwt().jwt(j -> j.claim("unit", 1002L)))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(1002));
+        mockMvc.perform(post("/api/v1/masters/unitmaster?unitId=1002")
+                        .with(jwt().jwt(j -> j.claim("unit", 1001L)))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("BEXA003"));
     }
 
     @Test

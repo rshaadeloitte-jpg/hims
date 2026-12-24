@@ -94,6 +94,38 @@ class MasterWriteUseCaseTest {
     }
 
     @Test
+    void create_ownUnitKeepsTheHospitalId() {
+        UnitMaster saved = (UnitMaster) useCase.create("unitmaster",
+                json("{\"id\":1002,\"code\":\"U1\",\"name\":\"N\"}"), null, 1002L);
+        assertThat(saved.getId()).isEqualTo(1002L);
+        verify(repository, never()).nextId(anyString());
+        verify(repository).save(saved);
+    }
+
+    @Test
+    void create_explicitIdRejected_forOtherUnit_otherEntity_orExistingRow() {
+        JsonNode unit = json("{\"id\":1002,\"code\":\"U1\",\"name\":\"N\"}");
+        assertThatThrownBy(() -> useCase.create("unitmaster", unit, 1002L, 1001L))
+                .isInstanceOf(InvalidMasterRequestException.class);
+        assertThatThrownBy(() -> useCase.create("departmentmaster",
+                json("{\"id\":1002,\"code\":\"D1\",\"description\":\"D\"}"), 1002L, 1002L))
+                .isInstanceOf(InvalidMasterRequestException.class);
+        doReturn(Optional.of(new UnitMaster())).when(repository).findByIdScoped(any(), eq(1002L), any(), any());
+        assertThatThrownBy(() -> useCase.create("unitmaster", unit, null, 1002L))
+                .isInstanceOf(InvalidMasterRequestException.class);
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void create_sequenceSkipsIdsTakenByHospitalUnits() {
+        doReturn(1002L, 1003L).when(repository).nextId("M_UNITMASTER_SEQ");
+        doReturn(Optional.of(new UnitMaster())).when(repository).findByIdScoped(any(), eq(1002L), any(), any());
+        doReturn(Optional.empty()).when(repository).findByIdScoped(any(), eq(1003L), any(), any());
+        assertThat(useCase.create("unitmaster", json("{\"code\":\"U1\",\"name\":\"N\"}"), null).getId())
+                .isEqualTo(1003L);
+    }
+
+    @Test
     void create_requiredFieldsEnforced() {
         // F-12 (AGT-10): registry-driven required fields -> BEXA003
         assertThatThrownBy(() -> useCase.create("unitmaster", json("{\"code\":\"U1\"}"), null))

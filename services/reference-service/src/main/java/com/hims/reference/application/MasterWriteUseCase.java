@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hims.reference.application.exceptions.InvalidMasterRequestException;
 import com.hims.reference.application.exceptions.MasterNotFoundException;
 import com.hims.reference.domain.model.MasterEntityBase;
+import com.hims.reference.domain.model.UnitMaster;
 import com.hims.reference.domain.repository.MasterReadRepository;
 import com.hims.reference.infrastructure.outbox.OutboxService;
 import org.slf4j.Logger;
@@ -66,6 +67,12 @@ public class MasterWriteUseCase {
     /** Legacy crudadd: validate -> save -> (audit/outbox). Returns the persisted entity. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)  // legacy TxType.REQUIRES_NEW
     public MasterEntityBase create(String entityName, JsonNode payload, Long unitId) {
+        return create(entityName, payload, unitId, null);
+    }
+
+    /** @param callerUnitId unit from the caller's verified token, never from the request */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)  // legacy TxType.REQUIRES_NEW
+    public MasterEntityBase create(String entityName, JsonNode payload, Long unitId, Long callerUnitId) {
         MasterEntityRegistry.MasterDef def = registry.require(entityName);
         if (payload == null || payload.isNull() || payload.isMissingNode()) {
             throw new InvalidMasterRequestException("BEXA003", "Invalid input data !");
@@ -74,11 +81,20 @@ public class MasterWriteUseCase {
         boolean unitScoped = isUnitScoped(def);
         // F-3 (AGT-10): ids are server-assigned from the per-table sequence — a
         // client-supplied id could overwrite existing rows via merge and inject
-        // arbitrary ids into a legacy-referenced ID space.
+        // arbitrary ids into a legacy-referenced ID space. Exception: onboarding creates
+        // the caller's own unit row, whose id must equal the hospital id issued by iam.
+        boolean unitMaster = entity instanceof UnitMaster;
         if (entity.getId() != null && entity.getId() > 0) {
-            throw new InvalidMasterRequestException("BEXA003", "Invalid input data !");
+            if (!unitMaster || !entity.getId().equals(callerUnitId)
+                    || findExisting(def, callerUnitId, null) != null) {
+                throw new InvalidMasterRequestException("BEXA003", "Invalid input data !");
+            }
+        } else {
+            // save() merges, so a sequence value already used by a hospital's unit row would overwrite it
+            do {
+                entity.setId(repository.nextId(def.sequenceName()));
+            } while (unitMaster && findExisting(def, entity.getId(), null) != null);
         }
-        entity.setId(repository.nextId(def.sequenceName()));
         // F-12 (AGT-10): registry-driven required fields (legacy relied on UI; new
         // services enforce server-side — evidence: master screens always send these).
         for (String required : def.requiredFields()) {
