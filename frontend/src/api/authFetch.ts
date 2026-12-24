@@ -1,4 +1,4 @@
-import { getAccessToken, isSessionValid } from "../features/auth/session";
+import { getAccessToken, isSessionValid, SESSION_EXPIRED_EVENT } from "../features/auth/session";
 
 const SKIP_PATHS = new Set(["/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/hospitals/register"]);
 
@@ -14,6 +14,7 @@ export function installAuthFetch(): void {
   window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const fetchImpl = originalFetch as typeof window.fetch;
     if (!isSessionValid()) {
+      if (getAccessToken()) window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
       return fetchImpl(input, init);
     }
 

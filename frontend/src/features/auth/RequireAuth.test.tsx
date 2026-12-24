@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -122,6 +122,29 @@ describe('RequireAuth & Auth Routing', () => {
 
     expect(screen.getByText('Protected Billing Content')).toBeInTheDocument();
     expect(screen.queryByTestId('current-path')).not.toBeInTheDocument();
+  });
+
+  it('a token that expires while the page is open redirects to login and back', () => {
+    vi.useFakeTimers();
+    try {
+      localStorage.setItem('access_token', makeJwt({ sub: 'user1', exp: Math.floor(Date.now() / 1000) + 60 }));
+      render(
+        <MemoryRouter initialEntries={['/onboarding']}>
+          <Routes>
+            <Route path="/onboarding" element={<RequireAuth><div>Wizard</div></RequireAuth>} />
+            <Route path="/auth/login" element={<LocationDisplay />} />
+          </Routes>
+        </MemoryRouter>,
+      );
+      act(() => { vi.advanceTimersByTime(45_000); });
+      expect(screen.getByText('Wizard')).toBeInTheDocument();
+      act(() => { vi.advanceTimersByTime(30_000); });
+      expect(screen.getByTestId('current-path')).toHaveTextContent('/auth/login');
+      expect(screen.getByTestId('from-path')).toHaveTextContent('/onboarding');
+      expect(getAccessToken()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('kiosk route renders with no token', async () => {

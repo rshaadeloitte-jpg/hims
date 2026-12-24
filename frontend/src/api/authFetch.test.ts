@@ -102,6 +102,19 @@ describe("installAuthFetch", () => {
     expect(new Headers(call[1]?.headers).get("Authorization")).toBeNull();
   });
 
+  it("reports an expired token, but not a signed-out visitor", async () => {
+    const onExpired = vi.fn();
+    window.addEventListener("session-expired", onExpired);
+    const { installAuthFetch } = await import("./authFetch");
+    installAuthFetch();
+    await window.fetch("/api/v1/foo");
+    expect(onExpired).not.toHaveBeenCalled();
+    localStorage.setItem("access_token", `header.${btoa(JSON.stringify({ exp: 1 }))}.signature`);
+    await window.fetch("/api/v1/foo");
+    expect(onExpired).toHaveBeenCalledOnce();
+    window.removeEventListener("session-expired", onExpired);
+  });
+
   it("preserves method, body and other headers", async () => {
     localStorage.setItem("access_token", validToken());
     const { installAuthFetch } = await import("./authFetch");

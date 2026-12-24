@@ -2,6 +2,9 @@
  * Single source of truth for authentication tokens and session validity.
  */
 
+/** Fired when a request or the idle check meets an expired token; RequireAuth then shows the sign-in page. */
+export const SESSION_EXPIRED_EVENT = 'session-expired';
+
 export interface SessionClaims {
   username: string;
   name?: string;

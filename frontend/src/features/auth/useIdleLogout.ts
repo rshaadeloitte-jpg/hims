@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { signOut } from "../../components/layout/useCurrentUser";
+import { isSessionValid, SESSION_EXPIRED_EVENT } from "./session";
 
 /** HIPAA automatic logoff, 45 CFR 164.312(a)(2)(iii). */
 export const IDLE_LIMIT_MS = 15 * 60 * 1000;
@@ -12,6 +13,7 @@ export function useIdleLogout(): void {
     const touch = () => localStorage.setItem(KEY, String(Date.now()));
     const check = () => {
       if (Date.now() - Number(localStorage.getItem(KEY)) >= IDLE_LIMIT_MS) signOut();
+      else if (!isSessionValid()) window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
     };
     touch();
     EVENTS.forEach((e) => window.addEventListener(e, touch, { passive: true }));
