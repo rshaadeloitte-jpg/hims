@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useNavigate } from "react-router-dom";
 import { Button, Text } from "@chakra-ui/react";
-import { FormField, HimsSelect, TextInput } from "../../../components/ui";
+import { FormField, HimsSelect, TextInput, keepMobileDigits } from "../../../components/ui";
 import { useIssueToken, useRegisterPatient } from "../api/queries";
 import { useOpSession } from "../store/opSession";
 import { PatientSearch } from "../components/PatientSearch";
@@ -190,6 +190,11 @@ export function WalkinVisitPage() {
     const demo = values.demographics;
     let patientId: number;
     if (isNewPatient || selectedPatientId == null) {
+      // Not in the schema: existing patients may be stored with an older format, and must still get a token.
+      if (demo.mobile && !/^\d{10}$/.test(demo.mobile)) {
+        form.setError("demographics.mobile", { message: "Invalid 10-digit mobile number" });
+        return;
+      }
       const created = await register.mutateAsync({
         firstName: demo.firstName,
         middleName: demo.middleName || undefined,
@@ -281,7 +286,7 @@ export function WalkinVisitPage() {
                 </HimsSelect>
               </FormField>
               <FormField label="Mobile" error={form.formState.errors.demographics?.mobile?.message}>
-                <TextInput type="tel" {...form.register("demographics.mobile")} />
+                <TextInput type="tel" onInput={keepMobileDigits} {...form.register("demographics.mobile")} />
               </FormField>
             </div>
             <div className="form-row form-row--two-col">

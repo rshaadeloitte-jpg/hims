@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { keepMobileDigits } from "../../components/ui";
 import { useSelfRegister } from "./queries";
 import { kioskRegistrationSchema } from "./zodSchema";
 
@@ -75,7 +76,7 @@ export function KioskSelfReg() {
               className="kiosk-input"
               type="tel"
               inputMode="numeric"
-              maxLength={10}
+              onInput={keepMobileDigits}
               placeholder="10-digit mobile"
               value={form.mobileNo}
               onChange={(e) => setForm({ ...form, mobileNo: e.target.value })}

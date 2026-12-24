@@ -1,5 +1,5 @@
 import { Field, Input, type InputProps } from "@chakra-ui/react";
-import { forwardRef, isValidElement, type ReactNode } from "react";
+import { forwardRef, isValidElement, type FormEvent, type ReactNode } from "react";
 
 function findInputId(node: ReactNode): string | undefined {
   if (!node || typeof node !== "object") return undefined;
@@ -52,6 +52,16 @@ export function FormField({
       ) : null}
     </Field.Root>
   );
+}
+
+/**
+ * onInput handler for 10-digit mobile fields. Runs before onChange, so the form only sees the clean value.
+ * Used instead of maxLength, which would cut a pasted "+91 98765 43210" down to the wrong digits.
+ */
+export function keepMobileDigits(e: FormEvent<HTMLInputElement>) {
+  const input = e.currentTarget;
+  const digits = input.value.replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, "").slice(0, 10);
+  if (input.value !== digits) input.value = digits;
 }
 
 export const TextInput = forwardRef<HTMLInputElement, InputProps>(

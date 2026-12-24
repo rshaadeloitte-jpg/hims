@@ -75,6 +75,19 @@ describe("WalkinVisitPage", () => {
     });
   });
 
+  it("does not register a new patient with a short mobile number", async () => {
+    render(wrap());
+    fireEvent.change(screen.getByLabelText(/find patient/i), { target: { value: "missing-patient" } });
+    fireEvent.click(await screen.findByRole("button", { name: /register new patient/i }));
+    fireEvent.input(await screen.findByLabelText(/first name/i), { target: { value: "Asha" } });
+    fireEvent.input(screen.getByLabelText(/last name/i), { target: { value: "Verma" } });
+    fireEvent.input(screen.getByLabelText(/age/i), { target: { value: "33" } });
+    fireEvent.input(screen.getByLabelText(/^mobile/i), { target: { value: "98765abc43" } });
+    fireEvent.click(screen.getByRole("button", { name: /register & issue token/i }));
+    expect(await screen.findByText("Invalid 10-digit mobile number")).toBeInTheDocument();
+    expect(screen.queryByText(/token issued/i)).not.toBeInTheDocument();
+  });
+
   it("submits a new patient, issues a token, and routes to appointmentList", async () => {
     render(wrap());
     fireEvent.change(screen.getByLabelText(/find patient/i), { target: { value: "missing-patient" } });

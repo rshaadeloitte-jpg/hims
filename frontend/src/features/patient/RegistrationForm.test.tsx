@@ -114,6 +114,34 @@ describe("RegistrationForm", () => {
   });
 });
 
+describe("mobile number input", () => {
+  it.each([
+    ["98ab76", "9876"],
+    ["98765432101", "9876543210"],
+    ["+91 98765 43210", "9876543210"],
+    ["09876543210", "9876543210"],
+    ["9198765432", "9198765432"],
+  ])("turns %s into %s", (typed, expected) => {
+    renderWithClient(<PatientRegistrationForm />);
+    const mobile = screen.getByLabelText(/Mobile/i);
+    fireEvent.input(mobile, { target: { value: typed } });
+    expect(mobile).toHaveValue(expected);
+  });
+
+  it("submits the cleaned number, not the typed text", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ id: 1 }), { status: 201 }));
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithClient(<PatientRegistrationForm />);
+    fireEvent.input(screen.getByLabelText(/First name/i), { target: { value: "Priya" } });
+    fireEvent.input(screen.getByLabelText(/Last name/i), { target: { value: "Patel" } });
+    fireEvent.input(screen.getByLabelText(/Mobile/i), { target: { value: "+91 98765 43210x" } });
+    fireEvent.click(screen.getByRole("button", { name: /Register Patient/i }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).mobileNo).toBe("9876543210");
+    vi.unstubAllGlobals();
+  });
+});
+
 describe("PatientRegistrationForm", () => {
   beforeEach(() => {
     vi.stubGlobal(

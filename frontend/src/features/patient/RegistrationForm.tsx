@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button, Checkbox, Textarea } from "@chakra-ui/react";
-import { FormField, HimsSelect, TextInput } from "../../components/ui";
+import { FormField, HimsSelect, TextInput, keepMobileDigits } from "../../components/ui";
 import {
   patientRegistrationSchema,
   type PatientRegistrationValues,
@@ -412,7 +412,7 @@ export function RegistrationForm({
           <Section title="Contact Information" subtitle="How to reach the patient">
             <div className="form-row form-row--2col">
               <FormField label="Mobile" required error={errors.mobileNo?.message}>
-                <TextInput {...register("mobileNo")} inputMode="numeric" placeholder="10-digit number" />
+                <TextInput {...register("mobileNo")} onInput={keepMobileDigits} inputMode="numeric" placeholder="10-digit number" />
               </FormField>
               <FormField label="Emergency contact" error={errors.emergencyContact?.message}>
                 <TextInput {...register("emergencyContact")} inputMode="numeric" placeholder="Emergency number" />

@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button, SimpleGrid, Textarea, VStack, Text } from "@chakra-ui/react";
-import { FormField, HimsSelect, TextInput } from "../../components/ui";
+import { FormField, HimsSelect, TextInput, keepMobileDigits } from "../../components/ui";
 import { patientRegistrationSchema, type PatientRegistrationValues } from "./zodSchema";
 import { useRegisterPatient } from "./queries";
 
@@ -177,7 +177,7 @@ export function PatientRegistrationForm({ onCreated }: { onCreated?: (id: number
 
         <SimpleGrid columns={{ base: 1, sm: 2 }} gap={3}>
           <FormField label="Mobile" required error={errors.mobileNo?.message}>
-            <TextInput inputMode="tel" autoComplete="tel" aria-required="true" {...register("mobileNo")} />
+            <TextInput inputMode="tel" autoComplete="tel" aria-required="true" onInput={keepMobileDigits} {...register("mobileNo")} />
           </FormField>
           <FormField label="ABHA address" error={errors.abhaAddress?.message}>
             <TextInput autoComplete="username" {...register("abhaAddress")} />
