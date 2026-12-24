@@ -1,6 +1,8 @@
 package com.hims.iam.api.dto;
 
 import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -11,23 +13,24 @@ public final class HospitalDtos {
 
     private HospitalDtos() {}
 
+    /** registrationNo, country, pincode and contactNo are checked per country in the service (CountryRules). */
     public record RegisterHospitalRequest(
             @NotBlank @Size(max = 255) String hospitalName,
             @Pattern(regexp = "^(|[A-Za-z0-9_-]{3,32})$", message = "hospitalCode must match A-Z 0-9 _ -") String hospitalCode,
-            String hospitalType,
-            Integer bedCapacity,
+            @Size(max = 64) String hospitalType,
+            @Min(1) @Max(99999) Integer bedCapacity,
             String registrationNo,
-            String addressLine1,
-            String city,
-            String state,
+            @Size(max = 255) String addressLine1,
+            @Size(max = 100) String city,
+            @Size(max = 100) String state,
             String country,
             String pincode,
             @NotBlank String contactNo,
-            @NotBlank @Email String email,
-            @NotBlank String adminFullName,
+            @NotBlank @Email @Size(max = 255) String email,
+            @NotBlank @Size(max = 255) String adminFullName,
             @NotBlank @Size(min = 3, max = 100) String adminUsername,
             @NotBlank @Size(min = 8, max = 72) String adminPassword,
-            String adminEmail) {}
+            @Size(max = 255) String adminEmail) {}
 
     public record HospitalView(
             Long id,
@@ -57,17 +60,17 @@ public final class HospitalDtos {
             long expiresInSeconds) {}
 
     public record UpdateHospitalRequest(
-            String name,
-            String hospitalType,
-            Integer bedCapacity,
+            @Size(max = 255) String name,
+            @Size(max = 64) String hospitalType,
+            @Min(1) @Max(99999) Integer bedCapacity,
             String registrationNo,
-            String addressLine1,
-            String city,
-            String state,
+            @Size(max = 255) String addressLine1,
+            @Size(max = 100) String city,
+            @Size(max = 100) String state,
             String country,
             String pincode,
             String contactNo,
-            String email) {}
+            @Email @Size(max = 255) String email) {}
 
     public record OnboardingRequest(Integer step, Boolean completed) {}
 

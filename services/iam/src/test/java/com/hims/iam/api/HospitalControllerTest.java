@@ -21,6 +21,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @EnableConfigurationProperties(JwtProperties.class)
@@ -40,6 +41,14 @@ class HospitalControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"hospitalName\":\"H\",\"contactNo\":\"123\",\"email\":\"a@b.in\",\"adminFullName\":\"A\",\"adminUsername\":\"admin1\",\"adminPassword\":\"StrongPass1\"}"))
                 .andExpect(status().isCreated());
+    }
+
+    @Test
+    void update_overLongField_returns400() throws Exception {
+        mockMvc.perform(put("/api/v1/hospitals/current").with(user("admin").roles("ADMIN"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"city\":\"" + "x".repeat(101) + "\"}"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

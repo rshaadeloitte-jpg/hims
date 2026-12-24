@@ -10,6 +10,8 @@ import { Sidebar } from "../../components/layout/Sidebar";
 import { RegisterHospitalPage } from "./RegisterHospitalPage";
 import { PlatformDashboardPage } from "./PlatformDashboardPage";
 import { OnboardingWizard } from "./OnboardingWizard";
+import { COUNTRIES, COUNTRY_FIELDS, fieldRules } from "./countryRules";
+import { registerHospitalSchema } from "./zodSchema";
 
 function makeJwt(payload: Record<string, unknown>): string {
   const h = btoa(JSON.stringify({ alg: "HS256", typ: "JWT" }));
@@ -295,5 +297,103 @@ describe("OnboardingWizard staff role lookup", () => {
     await waitFor(() => expect(postedUsers.length).toBe(1), { timeout: 2000 });
     expect(postedUsers[0].roleIds).toEqual([6]);
     expect((postedUsers[0] as Record<string, unknown>).unitId).toBe(1001);
+  });
+});
+
+describe("country-specific hospital fields", () => {
+  it("every country's rules accept their own example within the length cap", () => {
+    const broken = COUNTRIES.flatMap((country) =>
+      COUNTRY_FIELDS.filter((field) => {
+        const { pattern, maxLength, hint } = fieldRules(country)[field];
+        const example = hint.startsWith("Example: ") ? hint.slice(9) : null;
+        return !(maxLength > 0) || (example !== null && (example.length > maxLength || !new RegExp(`^(?:${pattern})$`).test(example)));
+      }).map((field) => `${country} ${field}`),
+    );
+    expect(COUNTRIES).toContain("India");
+    expect(broken).toEqual([]);
+  });
+
+  it("checks registration, contact and postal code against the selected country", () => {
+    const rejected = (values: Record<string, string>) => {
+      const parsed = registerHospitalSchema.safeParse({
+        hospitalName: "H", contactNo: "9876543210", email: "a@b.com", adminFullName: "A", adminUsername: "adm", adminPassword: "password1", ...values,
+      });
+      return parsed.success ? [] : parsed.error.issues.map((i) => i.path[0]);
+    };
+    expect(rejected({ country: "India", registrationNo: " in0123456789 ", pincode: "110034" })).toEqual([]);
+    expect(rejected({ country: "India", registrationNo: "123456789012345678" })).toEqual(["registrationNo"]);
+    // Trunk 0 kept: the 10-digit cap would otherwise store a landline without its last digit.
+    expect(rejected({ country: "India", contactNo: "0141234567" })).toEqual(["contactNo"]);
+    expect(rejected({ country: "United States", registrationNo: "IN0123456789", contactNo: "2125550123", pincode: "110034" })).toEqual(["registrationNo", "pincode"]);
+    // No published national format: any licence number, capped at 30.
+    expect(rejected({ country: "United Arab Emirates", contactNo: "41234567", registrationNo: "DHA-F-0001234" })).toEqual([]);
+    expect(rejected({ country: "United Arab Emirates", contactNo: "41234567", registrationNo: "9".repeat(31) })).toEqual(["registrationNo"]);
+    expect(rejected({ bedCapacity: "100000", city: "x".repeat(101) })).toEqual(["bedCapacity", "city"]);
+  });
+
+  it("stops typing at the country's limit and re-checks when the country changes", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<Provider><MemoryRouter><QueryClientProvider client={qc()}><RegisterHospitalPage /></QueryClientProvider></MemoryRouter></Provider>);
+    const reg = container.querySelector("#registrationNo") as HTMLInputElement;
+    const country = container.querySelector("#country") as HTMLSelectElement;
+    expect(country.value).toBe("India");
+    await user.type(reg, "9".repeat(20));
+    expect(reg.value).toHaveLength(12);
+    // The browser's own "required" check blocks the submit until these are filled.
+    for (const [id, value] of Object.entries({
+      hospitalName: "City Care", contactNo: "9876543210", email: "city@example.com", adminFullName: "Admin User", adminUsername: "cityadmin", adminPassword: "password123",
+    })) await user.type(container.querySelector(`#${id}`)!, value);
+    await user.click(screen.getByRole("button", { name: /register hospital/i }));
+    expect(await screen.findByText("Not valid for India. HFR ID: IN + 10 digits")).toBeInTheDocument();
+    await user.selectOptions(country, "United States");
+    expect(await screen.findByText("Not valid for United States. NPI: 10 digits")).toBeInTheDocument();
+    expect(reg.maxLength).toBe(10);
+    await user.selectOptions(country, "United Arab Emirates");
+    await waitFor(() => expect(screen.queryByText(/Not valid for .*NPI/)).not.toBeInTheDocument());
+  });
+});
+
+describe("OnboardingWizard hospital profile", () => {
+  async function saveProfile(stored: Record<string, unknown>, fix?: { from: string; to: string }) {
+    const user = userEvent.setup();
+    persistToken(makeJwt({ sub: "admin", roles: ["admin"], unit: 1001, exp: Math.floor(Date.now()/1000)+3600 }));
+    const sent: { url: string; body: Record<string, unknown> }[] = [];
+    const hospital = { id: 1001, code: "CITY", name: "City Care", onboardingStep: 0, ...stored };
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url: RequestInfo | URL, init?: RequestInit) => {
+      const u = String(url);
+      if (init?.method === "PUT") sent.push({ url: u, body: JSON.parse(String(init.body)) });
+      const body = u.includes("/masters/departmentmaster") || u.includes("/roles") ? [] : hospital;
+      return { ok: true, status: 200, json: async () => body, text: async () => JSON.stringify(body) } as unknown as Response;
+    });
+    render(<Provider><MemoryRouter><QueryClientProvider client={qc()}><OnboardingWizard /></QueryClientProvider></MemoryRouter></Provider>);
+    const save = await screen.findByRole("button", { name: /save & continue/i });
+    await user.click(save);
+    if (fix) {
+      expect(await screen.findByText(/^Not valid for/)).toBeInTheDocument();
+      expect(sent).toEqual([]);
+      const input = screen.getByDisplayValue(fix.from);
+      await user.clear(input);
+      await user.type(input, fix.to);
+      await user.click(save);
+    }
+    await waitFor(() => expect(sent.some((r) => r.url.includes("/onboarding"))).toBe(true), { timeout: 2000 });
+    return {
+      hospital: sent.find((r) => r.url.endsWith("/hospitals/current"))!.body,
+      unit: sent.find((r) => r.url.includes("/masters/unitmaster"))!.body,
+    };
+  }
+
+  it("blocks a value that breaks the country's format, then saves it normalised", async () => {
+    const { hospital } = await saveProfile(
+      { country: "india", registrationNo: "REG123", contactNo: "9876543210" },
+      { from: "REG123", to: "in0123456789" },
+    );
+    expect(hospital).toMatchObject({ country: "India", registrationNo: "IN0123456789" });
+  });
+
+  it("does not blank an old free-text country it cannot match", async () => {
+    const { hospital, unit } = await saveProfile({ country: "Bharat" });
+    expect(hospital.country).toBeUndefined();
+    expect(unit.country).toBe("Bharat");
   });
 });

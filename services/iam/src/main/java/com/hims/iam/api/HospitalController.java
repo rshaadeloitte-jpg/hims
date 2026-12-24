@@ -42,7 +42,7 @@ public class HospitalController {
     }
 
     @PutMapping("/current")
-    public HospitalView update(@RequestBody UpdateHospitalRequest request) {
+    public HospitalView update(@Valid @RequestBody UpdateHospitalRequest request) {
         Long unitId = currentUnitId();
         return hospitalService.update(unitId, request);
     }

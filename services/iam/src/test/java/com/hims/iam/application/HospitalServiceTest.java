@@ -5,6 +5,7 @@ import com.hims.iam.api.dto.HospitalDtos.HospitalView;
 import com.hims.iam.api.dto.HospitalDtos.PlatformHospitalRow;
 import com.hims.iam.api.dto.HospitalDtos.RegisterHospitalRequest;
 import com.hims.iam.api.dto.HospitalDtos.RegisterHospitalResponse;
+import com.hims.iam.api.dto.HospitalDtos.UpdateHospitalRequest;
 import com.hims.iam.application.exceptions.InvalidRequestException;
 import com.hims.iam.domain.model.Hospital;
 import com.hims.iam.domain.model.UserDetail;
@@ -17,6 +18,8 @@ import com.hims.iam.security.JwtTokenService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -24,6 +27,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.nio.file.Path;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
@@ -72,9 +76,71 @@ class HospitalServiceTest {
     }
 
     private RegisterHospitalRequest req(String code, String username) {
-        return new RegisterHospitalRequest("City Care Hospital", code, "MULTI_SPECIALITY", 120, "REG123",
-                "Addr1", "City", "State", "Country", "123456", "9999999999", "h@h.in",
+        return new RegisterHospitalRequest("City Care Hospital", code, "MULTI_SPECIALITY", 120, "IN0123456789",
+                "Addr1", "City", "State", "India", "123456", "9999999999", "h@h.in",
                 "Admin One", username, "StrongPass1", null);
+    }
+
+    private void storedHospitalIn(String country) {
+        Hospital h = new Hospital();
+        h.setId(1001L);
+        h.setCountry(country);
+        when(hospitalRepository.findById(1001L)).thenReturn(Optional.of(h));
+    }
+
+    private HospitalView update(String country, String registrationNo, String pincode) {
+        return service.update(1001L, new UpdateHospitalRequest(null, null, null, registrationNo, null, null, null, country, pincode, null, null));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "India,         123456789012345678, 9999999999, 123456, registrationNo",
+            "India,         IN0123456789,       0141234567, 123456, contactNo",
+            "United States, 1234567893,         2125550123, 123456, pincode",
+            "Atlantis,      IN0123456789,       9999999999, 123456, country"})
+    void register_valueOutsideCountryFormat_throwsIAM003(String country, String registrationNo, String contactNo, String pincode, String field) {
+        RegisterHospitalRequest r = new RegisterHospitalRequest("City Care Hospital", "CITYCARE", null, null, registrationNo,
+                null, null, null, country, pincode, contactNo, "h@h.in", "Admin", "admin1", "StrongPass1", null);
+
+        assertThatThrownBy(() -> service.register(r))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining(field)
+                .satisfies(e -> assertThat(((InvalidRequestException) e).getErrorCode()).isEqualTo("IAM003"));
+        verify(hospitalRepository, never()).save(any());
+    }
+
+    @Test
+    void update_usesStoredCountryAndNormalises() {
+        storedHospitalIn("United Kingdom");
+
+        HospitalView v = update(null, " rh801 ", "ec1y 8sy");
+
+        assertThat(v.registrationNo()).isEqualTo("RH801");
+        assertThat(v.pincode()).isEqualTo("EC1Y 8SY");
+        assertThatThrownBy(() -> update(null, "RH8012", null)).hasMessageContaining("registrationNo is not valid for United Kingdom");
+        // A country sent in the same request wins over the stored one.
+        assertThat(update("India", "IN0123456789", "110034").country()).isEqualTo("India");
+    }
+
+    @Test
+    void update_oldFreeTextCountry_onlyCapsLength() {
+        storedHospitalIn("Bharat");
+
+        assertThat(update(null, "KA/2019/123", null).registrationNo()).isEqualTo("KA/2019/123");
+        assertThatThrownBy(() -> update(null, "9".repeat(31), null)).isInstanceOf(InvalidRequestException.class);
+    }
+
+    @Test
+    void countryRules_acceptTheirOwnExamples_andMatchTheFrontendCopy() {
+        CountryRules.RULES.forEach((country, fields) -> fields.forEach((field, rule) -> {
+            java.util.regex.Pattern.compile(rule.pattern());
+            if (rule.hint().startsWith("Example: ")) {
+                String example = rule.hint().substring("Example: ".length());
+                assertThat(CountryRules.normalize(country, field, example)).isEqualTo(example);
+            }
+        }));
+        assertThat(Path.of("src/main/resources/country-rules.json"))
+                .hasSameTextualContentAs(Path.of("../../frontend/src/features/platform/countryRules.json"));
     }
 
     @Test

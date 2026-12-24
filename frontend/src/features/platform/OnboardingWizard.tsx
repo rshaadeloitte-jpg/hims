@@ -7,6 +7,8 @@ import { FormField, TextInput } from "../../components/ui/form";
 import { mastersApi, ApiError } from "../../api/client";
 import { useCurrentHospital, useUpdateCurrentHospital, useUpdateOnboarding, api as platformApi } from "./queries";
 import { getSessionClaims } from "../auth/session";
+import { COUNTRIES, fieldRules } from "./countryRules";
+import { hospitalProfileSchema } from "./zodSchema";
 
 type DeptRow = { code: string; description: string; isclinical: boolean };
 type DoctorRow = { firstName: string; lastName: string };
@@ -56,9 +58,12 @@ export function OnboardingWizard() {
 
   // Step 1 local state
   const [profile, setProfile] = useState<Record<string, string>>({});
-  const [profileError, setProfileError] = useState<string | null>(null);
+  const [profileErrors, setProfileErrors] = useState<Partial<Record<string, string[]>>>({});
+  const rules = fieldRules(profile.country);
   useEffect(() => {
     if (hospitalQ.data) {
+      // Country used to be free text: keep it only when it names a listed country.
+      const country = hospitalQ.data.country?.trim().toLowerCase();
       setProfile({
         name: hospitalQ.data.name ?? "",
         hospitalType: (hospitalQ.data.hospitalType as string) ?? "",
@@ -67,7 +72,7 @@ export function OnboardingWizard() {
         addressLine1: (hospitalQ.data.addressLine1 as string) ?? "",
         city: (hospitalQ.data.city as string) ?? "",
         state: (hospitalQ.data.state as string) ?? "",
-        country: (hospitalQ.data.country as string) ?? "",
+        country: COUNTRIES.find((c) => c.toLowerCase() === country) ?? "",
         pincode: (hospitalQ.data.pincode as string) ?? "",
         contactNo: (hospitalQ.data.contactNo as string) ?? "",
         email: (hospitalQ.data.email as string) ?? "",
@@ -136,24 +141,23 @@ export function OnboardingWizard() {
   };
 
   const handleStep1 = async () => {
-    setProfileError(null);
     setStep1Results([]);
-    if (!profile.name?.trim()) {
-      setProfileError("Hospital name is required");
-      return;
-    }
+    const parsed = hospitalProfileSchema.safeParse(profile);
+    setProfileErrors(parsed.success ? {} : parsed.error.flatten().fieldErrors);
+    if (!parsed.success) return;
+    const valid = parsed.data;
     const payload: Record<string, unknown> = {
-      name: profile.name,
-      hospitalType: profile.hospitalType || undefined,
-      bedCapacity: profile.bedCapacity ? Number(profile.bedCapacity) : undefined,
-      registrationNo: profile.registrationNo || undefined,
-      addressLine1: profile.addressLine1 || undefined,
-      city: profile.city || undefined,
-      state: profile.state || undefined,
-      country: profile.country || undefined,
-      pincode: profile.pincode || undefined,
-      contactNo: profile.contactNo || undefined,
-      email: profile.email || undefined,
+      name: valid.name,
+      hospitalType: valid.hospitalType || undefined,
+      bedCapacity: valid.bedCapacity,
+      registrationNo: valid.registrationNo || undefined,
+      addressLine1: valid.addressLine1 || undefined,
+      city: valid.city || undefined,
+      state: valid.state || undefined,
+      country: valid.country || undefined,
+      pincode: valid.pincode || undefined,
+      contactNo: valid.contactNo || undefined,
+      email: valid.email || undefined,
     };
     try {
       await updateHospital.mutateAsync(payload as never);
@@ -165,14 +169,14 @@ export function OnboardingWizard() {
       const unitPayload = {
         id: hospitalId,
         code: hospitalQ.data?.code ?? "",
-        name: profile.name,
-        addressline1: profile.addressLine1,
-        city: profile.city,
-        state: profile.state,
-        country: profile.country,
-        pincode: profile.pincode,
-        contactno: profile.contactNo,
-        email: profile.email,
+        name: valid.name,
+        addressline1: valid.addressLine1,
+        city: valid.city,
+        state: valid.state,
+        country: valid.country || hospitalQ.data?.country,
+        pincode: valid.pincode,
+        contactno: valid.contactNo,
+        email: valid.email,
       };
       try {
         await mastersApi.getById("unitmaster", hospitalId);
@@ -425,8 +429,8 @@ export function OnboardingWizard() {
       {step === 0 && (
         <VStack gap={4} align="stretch" bg="white" p={6} borderWidth="1px" borderColor="gray.200" borderRadius="lg">
           <SimpleGrid columns={{ base: 1, md: 2 }} gap={4}>
-            <FormField label="Hospital name" required error={profileError ?? undefined}>
-              <TextInput value={profile.name ?? ""} onChange={(e) => setProfile((p) => ({ ...p, name: e.target.value }))} />
+            <FormField label="Hospital name" required error={profileErrors.name?.[0]}>
+              <TextInput maxLength={255} value={profile.name ?? ""} onChange={(e) => setProfile((p) => ({ ...p, name: e.target.value }))} />
             </FormField>
             <FormField label="Hospital type">
               <HimsSelect value={profile.hospitalType ?? ""} onChange={(e) => setProfile((p) => ({ ...p, hospitalType: e.target.value }))}>
@@ -436,32 +440,37 @@ export function OnboardingWizard() {
                 ))}
               </HimsSelect>
             </FormField>
-            <FormField label="Registration number">
-              <TextInput value={profile.registrationNo ?? ""} onChange={(e) => setProfile((p) => ({ ...p, registrationNo: e.target.value }))} />
+            <FormField label="Country" error={profileErrors.country?.[0]}>
+              <HimsSelect value={profile.country ?? ""} onChange={(e) => setProfile((p) => ({ ...p, country: e.target.value }))}>
+                <option value="">Select country</option>
+                {COUNTRIES.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </HimsSelect>
             </FormField>
-            <FormField label="Address">
-              <TextInput value={profile.addressLine1 ?? ""} onChange={(e) => setProfile((p) => ({ ...p, addressLine1: e.target.value }))} />
+            <FormField label="Registration number" error={profileErrors.registrationNo?.[0]} helper={rules.registrationNo.hint}>
+              <TextInput maxLength={rules.registrationNo.maxLength} value={profile.registrationNo ?? ""} onChange={(e) => setProfile((p) => ({ ...p, registrationNo: e.target.value }))} />
             </FormField>
-            <FormField label="Country">
-              <TextInput value={profile.country ?? ""} onChange={(e) => setProfile((p) => ({ ...p, country: e.target.value }))} />
+            <FormField label="Address" error={profileErrors.addressLine1?.[0]}>
+              <TextInput maxLength={255} value={profile.addressLine1 ?? ""} onChange={(e) => setProfile((p) => ({ ...p, addressLine1: e.target.value }))} />
             </FormField>
-            <FormField label="Pincode">
-              <TextInput value={profile.pincode ?? ""} onChange={(e) => setProfile((p) => ({ ...p, pincode: e.target.value }))} />
+            <FormField label="Pincode" error={profileErrors.pincode?.[0]} helper={rules.pincode.hint}>
+              <TextInput maxLength={rules.pincode.maxLength} value={profile.pincode ?? ""} onChange={(e) => setProfile((p) => ({ ...p, pincode: e.target.value }))} />
             </FormField>
-            <FormField label="Contact number">
-              <TextInput value={profile.contactNo ?? ""} onChange={(e) => setProfile((p) => ({ ...p, contactNo: e.target.value }))} />
+            <FormField label="Contact number" error={profileErrors.contactNo?.[0]} helper={rules.contactNo.hint}>
+              <TextInput type="tel" maxLength={rules.contactNo.maxLength} value={profile.contactNo ?? ""} onChange={(e) => setProfile((p) => ({ ...p, contactNo: e.target.value }))} />
             </FormField>
-            <FormField label="Email">
-              <TextInput value={profile.email ?? ""} onChange={(e) => setProfile((p) => ({ ...p, email: e.target.value }))} />
+            <FormField label="Email" error={profileErrors.email?.[0]}>
+              <TextInput maxLength={255} value={profile.email ?? ""} onChange={(e) => setProfile((p) => ({ ...p, email: e.target.value }))} />
             </FormField>
-            <FormField label="City">
-              <TextInput value={profile.city ?? ""} onChange={(e) => setProfile((p) => ({ ...p, city: e.target.value }))} />
+            <FormField label="City" error={profileErrors.city?.[0]}>
+              <TextInput maxLength={100} value={profile.city ?? ""} onChange={(e) => setProfile((p) => ({ ...p, city: e.target.value }))} />
             </FormField>
-            <FormField label="State">
-              <TextInput value={profile.state ?? ""} onChange={(e) => setProfile((p) => ({ ...p, state: e.target.value }))} />
+            <FormField label="State" error={profileErrors.state?.[0]}>
+              <TextInput maxLength={100} value={profile.state ?? ""} onChange={(e) => setProfile((p) => ({ ...p, state: e.target.value }))} />
             </FormField>
-            <FormField label="Bed capacity">
-              <TextInput type="number" value={profile.bedCapacity ?? ""} onChange={(e) => setProfile((p) => ({ ...p, bedCapacity: e.target.value }))} />
+            <FormField label="Bed capacity" error={profileErrors.bedCapacity?.[0]}>
+              <TextInput inputMode="numeric" maxLength={5} value={profile.bedCapacity ?? ""} onChange={(e) => setProfile((p) => ({ ...p, bedCapacity: e.target.value }))} />
             </FormField>
           </SimpleGrid>
           {step1Results.map((r, i) => (

@@ -8,6 +8,7 @@ import { usePlatformSummary, usePlatformHospitals, useCreateHospital, useUpdateH
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { registerHospitalSchema, type RegisterHospitalValues } from "./zodSchema";
+import { COUNTRIES, COUNTRY_FIELDS, fieldRules } from "./countryRules";
 import { enterHospital } from "../auth/session";
 import { ConfirmDialog } from "../op/components/ConfirmDialog";
 
@@ -25,9 +26,11 @@ export function PlatformDashboardPage() {
   const [showAdd, setShowAdd] = useState(false);
   const [suspendTarget, setSuspendTarget] = useState<number | null>(null);
 
-  const { register, handleSubmit, formState: { errors }, reset } = useForm<RegisterHospitalValues>({
+  const { register, handleSubmit, watch, formState: { errors }, reset } = useForm<RegisterHospitalValues>({
     resolver: zodResolver(registerHospitalSchema),
+    defaultValues: { country: "India" },
   });
+  const rules = fieldRules(watch("country"));
 
   const onAdd = async (vals: RegisterHospitalValues) => {
     const payload: Record<string, unknown> = { ...vals };
@@ -102,11 +105,12 @@ export function PlatformDashboardPage() {
             <Text fontWeight="semibold">Hospital details</Text>
             <SimpleGrid columns={{ base: 1, md: 2 }} gap={4}>
               <FormField label="Hospital name" error={errors.hospitalName?.message} required>
-                <TextInput id="add-hospitalName" {...register("hospitalName")} />
+                <TextInput id="add-hospitalName" maxLength={255} {...register("hospitalName")} />
               </FormField>
               <FormField label="Hospital code" error={errors.hospitalCode?.message} helper="Leave blank to auto-generate">
                 <TextInput
                   id="add-hospitalCode"
+                  maxLength={32}
                   {...register("hospitalCode", {
                     onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
                       const up = e.target.value.toUpperCase();
@@ -128,47 +132,51 @@ export function PlatformDashboardPage() {
                   ))}
                 </HimsSelect>
               </FormField>
-              <FormField label="Registration number" error={errors.registrationNo?.message}>
-                <TextInput id="add-registrationNo" {...register("registrationNo")} />
-              </FormField>
               <FormField label="Country" error={errors.country?.message}>
-                <TextInput id="add-country" {...register("country")} />
+                <HimsSelect id="add-country" {...register("country", { deps: [...COUNTRY_FIELDS] })}>
+                  {COUNTRIES.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </HimsSelect>
               </FormField>
-              <FormField label="Pincode" error={errors.pincode?.message}>
-                <TextInput id="add-pincode" {...register("pincode")} />
+              <FormField label="Registration number" error={errors.registrationNo?.message} helper={rules.registrationNo.hint}>
+                <TextInput id="add-registrationNo" maxLength={rules.registrationNo.maxLength} {...register("registrationNo")} />
               </FormField>
-              <FormField label="Contact number" error={errors.contactNo?.message} required>
-                <TextInput id="add-contactNo" {...register("contactNo")} />
+              <FormField label="Pincode" error={errors.pincode?.message} helper={rules.pincode.hint}>
+                <TextInput id="add-pincode" maxLength={rules.pincode.maxLength} {...register("pincode")} />
+              </FormField>
+              <FormField label="Contact number" error={errors.contactNo?.message} helper={rules.contactNo.hint} required>
+                <TextInput id="add-contactNo" type="tel" maxLength={rules.contactNo.maxLength} {...register("contactNo")} />
               </FormField>
               <FormField label="Email" error={errors.email?.message} required>
-                <TextInput id="add-email" type="email" {...register("email")} />
+                <TextInput id="add-email" type="email" maxLength={255} {...register("email")} />
               </FormField>
               <FormField label="City" error={errors.city?.message}>
-                <TextInput id="add-city" {...register("city")} />
+                <TextInput id="add-city" maxLength={100} {...register("city")} />
               </FormField>
               <FormField label="State" error={errors.state?.message}>
-                <TextInput id="add-state" {...register("state")} />
+                <TextInput id="add-state" maxLength={100} {...register("state")} />
               </FormField>
               <FormField label="Address" error={errors.addressLine1?.message}>
-                <TextInput id="add-addressLine1" {...register("addressLine1")} />
+                <TextInput id="add-addressLine1" maxLength={255} {...register("addressLine1")} />
               </FormField>
               <FormField label="Bed capacity" error={errors.bedCapacity?.message}>
-                <TextInput id="add-bedCapacity" type="number" {...register("bedCapacity")} />
+                <TextInput id="add-bedCapacity" inputMode="numeric" maxLength={5} {...register("bedCapacity")} />
               </FormField>
             </SimpleGrid>
             <Text fontWeight="semibold" mt={2}>Administrator account</Text>
             <SimpleGrid columns={{ base: 1, md: 2 }} gap={4}>
               <FormField label="Admin full name" error={errors.adminFullName?.message} required>
-                <TextInput id="add-adminFullName" {...register("adminFullName")} />
+                <TextInput id="add-adminFullName" maxLength={255} {...register("adminFullName")} />
               </FormField>
               <FormField label="Admin username" error={errors.adminUsername?.message} required>
-                <TextInput id="add-adminUsername" {...register("adminUsername")} />
+                <TextInput id="add-adminUsername" maxLength={100} {...register("adminUsername")} />
               </FormField>
               <FormField label="Admin password" error={errors.adminPassword?.message} required>
                 <TextInput id="add-adminPassword" type="password" {...register("adminPassword")} />
               </FormField>
               <FormField label="Admin email" error={errors.adminEmail?.message}>
-                <TextInput id="add-adminEmail" type="email" {...register("adminEmail")} />
+                <TextInput id="add-adminEmail" type="email" maxLength={255} {...register("adminEmail")} />
               </FormField>
             </SimpleGrid>
             <Button type="submit" variant="primary" loading={createMut.isPending}>Create hospital</Button>

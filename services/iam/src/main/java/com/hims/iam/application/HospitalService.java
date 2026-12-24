@@ -75,13 +75,14 @@ public class HospitalService {
         hospital.setName(request.hospitalName().trim());
         hospital.setHospitalType(request.hospitalType());
         hospital.setBedCapacity(request.bedCapacity());
-        hospital.setRegistrationNo(request.registrationNo());
+        String country = CountryRules.requireListed(request.country());
+        hospital.setCountry(country);
+        hospital.setRegistrationNo(CountryRules.normalize(country, "registrationNo", request.registrationNo()));
         hospital.setAddressLine1(request.addressLine1());
         hospital.setCity(request.city());
         hospital.setState(request.state());
-        hospital.setCountry(request.country());
-        hospital.setPincode(request.pincode());
-        hospital.setContactNo(request.contactNo());
+        hospital.setPincode(CountryRules.normalize(country, "pincode", request.pincode()));
+        hospital.setContactNo(CountryRules.normalize(country, "contactNo", request.contactNo()));
         hospital.setEmail(request.email());
         hospital.setLifecycleStatus("ACTIVE");
         hospital.setOnboardingStatus("PENDING");
@@ -146,13 +147,14 @@ public class HospitalService {
         if (req.name() != null) h.setName(req.name());
         if (req.hospitalType() != null) h.setHospitalType(req.hospitalType());
         if (req.bedCapacity() != null) h.setBedCapacity(req.bedCapacity());
-        if (req.registrationNo() != null) h.setRegistrationNo(req.registrationNo());
+        // Country first: the three checks below use the new country, or the stored one when none is sent.
+        if (req.country() != null) h.setCountry(CountryRules.requireListed(req.country()));
+        if (req.registrationNo() != null) h.setRegistrationNo(CountryRules.normalize(h.getCountry(), "registrationNo", req.registrationNo()));
         if (req.addressLine1() != null) h.setAddressLine1(req.addressLine1());
         if (req.city() != null) h.setCity(req.city());
         if (req.state() != null) h.setState(req.state());
-        if (req.country() != null) h.setCountry(req.country());
-        if (req.pincode() != null) h.setPincode(req.pincode());
-        if (req.contactNo() != null) h.setContactNo(req.contactNo());
+        if (req.pincode() != null) h.setPincode(CountryRules.normalize(h.getCountry(), "pincode", req.pincode()));
+        if (req.contactNo() != null) h.setContactNo(CountryRules.normalize(h.getCountry(), "contactNo", req.contactNo()));
         if (req.email() != null) h.setEmail(req.email());
         h.setUpdatedDatetime(Timestamp.from(Instant.now()));
         hospitalRepository.save(h);

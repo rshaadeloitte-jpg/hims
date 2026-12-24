@@ -94,6 +94,10 @@ The `JwtAuthenticationFilter` must expose the caller's user id and unit id to co
   "adminFullName": "…(required)", "adminUsername": "…(required, 3-100)", "adminPassword": "…(required, 8-72)",
   "adminEmail": "…(optional; defaults to email)" }
 ```
+Text fields are capped at their column size and `bedCapacity` at 1-99999. `country` must be a name listed in iam's
+`country-rules.json`. `registrationNo`, `contactNo` and `pincode` must match that country's pattern; the file's `""` entry
+covers whatever a country does not define. `PUT /hospitals/current` applies the same checks. Failures are 400 `IAM003`.
+The frontend keeps an identical copy (`features/platform/countryRules.json`), and an iam test fails if the two differ.
 
 ### 4.1 Public
 
