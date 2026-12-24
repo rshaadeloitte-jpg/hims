@@ -476,7 +476,7 @@ export function RegistrationForm({
         {activeSection === "photo" && (
           <Section title="Patient Photo" subtitle="For identification and records">
             <PhotoCapture
-              value={getValues("photo.photoDataUrl") || undefined}
+              value={watch("photo.photoDataUrl") || undefined}
               onChange={(dataUrl, _file) => {
                 setValue("photo.photoDataUrl", dataUrl);
                 setValue("photo.photoCapturedAt", new Date().toISOString());

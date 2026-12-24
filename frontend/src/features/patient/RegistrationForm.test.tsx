@@ -114,6 +114,54 @@ describe("RegistrationForm", () => {
   });
 });
 
+describe("patient photo camera", () => {
+  const stop = vi.fn();
+  const stream = { getTracks: () => [{ stop }] };
+
+  beforeEach(() => {
+    stop.mockClear();
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: { getUserMedia: vi.fn().mockResolvedValue(stream) },
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: vi.fn() } as never);
+    vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue("data:image/jpeg;base64,AAAA");
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    Reflect.deleteProperty(navigator, "mediaDevices");
+  });
+
+  async function openCamera() {
+    const { container } = renderWithClient(<RegistrationForm />);
+    fireEvent.click(screen.getByRole("button", { name: /Photo/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open Camera" }));
+    await screen.findByRole("button", { name: "Capture" });
+    return container.querySelector("video")!;
+  }
+
+  it("shows the live camera, then the captured photo, and turns the camera off", async () => {
+    const video = await openCamera();
+    expect(video.srcObject).toBe(stream);
+
+    // No frame yet: capturing now would save an empty image.
+    fireEvent.click(screen.getByRole("button", { name: "Capture" }));
+    expect(screen.getByText(/still starting/i)).toBeInTheDocument();
+
+    Object.defineProperty(video, "videoWidth", { value: 640 });
+    fireEvent.click(screen.getByRole("button", { name: "Capture" }));
+    expect(await screen.findByAltText("Patient")).toHaveAttribute("src", "data:image/jpeg;base64,AAAA");
+    expect(stop).toHaveBeenCalled();
+  });
+
+  it("turns the camera off when leaving the photo step", async () => {
+    await openCamera();
+    fireEvent.click(screen.getByRole("button", { name: /Next →/ }));
+    await waitFor(() => expect(stop).toHaveBeenCalled());
+  });
+});
+
 describe("mobile number input", () => {
   it.each([
     ["98ab76", "9876"],

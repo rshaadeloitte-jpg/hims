@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { Button, HStack } from "@chakra-ui/react";
 import { FormField, TextInput } from "../../components/ui";
 
@@ -20,7 +20,14 @@ export function PhotoCapture({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [error, setError] = useState<string | undefined>();
-  const [isCapturing, setIsCapturing] = useState(false);
+
+  // <video> only mounts once there is a stream, so attach it after render.
+  // The cleanup turns the camera off on capture, cancel and leaving the section.
+  useEffect(() => {
+    if (!stream) return;
+    if (videoRef.current) videoRef.current.srcObject = stream;
+    return () => stream.getTracks().forEach((t) => t.stop());
+  }, [stream]);
 
   const startCamera = useCallback(async () => {
     try {
@@ -29,28 +36,22 @@ export function PhotoCapture({
         video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
       });
       setStream(mediaStream);
-      setIsCapturing(true);
-      if (videoRef.current) {
-        videoRef.current.srcObject = mediaStream;
-      }
     } catch {
       setError("Camera unavailable. Use file upload instead.");
-      setIsCapturing(false);
     }
   }, []);
 
-  const stopCamera = useCallback(() => {
-    if (stream) {
-      stream.getTracks().forEach((t) => t.stop());
-      setStream(null);
-    }
-    setIsCapturing(false);
-  }, [stream]);
+  const stopCamera = useCallback(() => setStream(null), []);
 
   const capture = useCallback(() => {
     if (!videoRef.current || !canvasRef.current) return;
     const video = videoRef.current;
     const canvas = canvasRef.current;
+    if (!video.videoWidth) {
+      setError("Camera is still starting. Try again in a moment.");
+      return;
+    }
+    setError(undefined);
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
     const ctx = canvas.getContext("2d");
@@ -109,7 +110,7 @@ export function PhotoCapture({
                 Remove
               </Button>
             </div>
-          ) : isCapturing ? (
+          ) : stream ? (
             <div className="photo-capture__camera">
               <video ref={videoRef} autoPlay playsInline muted className="photo-capture__video" />
               <canvas ref={canvasRef} className="photo-capture__canvas" aria-hidden="true" />
