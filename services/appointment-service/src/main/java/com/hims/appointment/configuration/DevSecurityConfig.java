@@ -4,6 +4,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -31,7 +32,12 @@ public class DevSecurityConfig {
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
                                 "/error").permitAll()
-                        .requestMatchers("/api/v1/kiosk/**").permitAll()
+                        // Public touchscreen kiosk: only what its screens call; lookups of patient data need a login.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/kiosk/departments", "/api/v1/kiosk/doctors",
+                                "/api/v1/kiosk/slots").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/kiosk/registration", "/api/v1/kiosk/self-register",
+                                "/api/v1/kiosk/appointments", "/api/v1/kiosk/queue/token",
+                                "/api/v1/kiosk/lab-results").permitAll()
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(rs -> rs.jwt(jwt -> jwt.jwtAuthenticationConverter(JwtConfig.jwtAuthenticationConverter())))

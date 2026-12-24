@@ -32,12 +32,7 @@ public class SecurityConfig {
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
-                                "/error",
-                                "/api/fhir/**",
-                                "/api/hpr/**",
-                                "/api/eaushadhi/**",
-                                "/api/ehr/**",
-                                "/api/whatsapp/**").permitAll()
+                                "/error").permitAll()
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(rs -> rs.jwt(jwt -> jwt.jwtAuthenticationConverter(JwtConfig.jwtAuthenticationConverter())))

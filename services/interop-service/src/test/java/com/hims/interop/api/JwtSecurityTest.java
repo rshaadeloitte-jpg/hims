@@ -24,6 +24,7 @@ import java.util.Date;
 import java.util.List;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(InboundController.class)
@@ -86,5 +87,14 @@ class JwtSecurityTest {
     void noToken_returns401() throws Exception {
         mockMvc.perform(get("/api/v1/inbound"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void integrationEndpoints_needALogin() throws Exception {
+        for (String name : List.of("ehr", "fhir", "whatsapp", "hpr", "eaushadhi")) {
+            mockMvc.perform(get("/api/" + name)).andExpect(status().isUnauthorized());
+            mockMvc.perform(get("/api/" + name + "/1")).andExpect(status().isUnauthorized());
+            mockMvc.perform(post("/api/" + name)).andExpect(status().isUnauthorized());
+        }
     }
 }

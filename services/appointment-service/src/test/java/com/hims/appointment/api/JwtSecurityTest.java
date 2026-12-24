@@ -24,6 +24,7 @@ import java.util.Date;
 import java.util.List;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(DoctorScheduleController.class)
@@ -83,5 +84,24 @@ class JwtSecurityTest {
     void noToken_returns401() throws Exception {
         mockMvc.perform(get("/api/v1/doctors/schedules"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void kioskLookupsOfPatientData_needALogin() throws Exception {
+        for (String path : List.of("appointments", "queue", "queue/dashboard", "lab-results?patientId=1",
+                "registration/token/KSK-1", "anything-new")) {
+            mockMvc.perform(get("/api/v1/kiosk/" + path)).andExpect(status().isUnauthorized());
+        }
+    }
+
+    @Test
+    void kioskScreens_stayPublic() throws Exception {
+        // 404: past security, and this slice has no kiosk controllers
+        for (String path : List.of("departments", "doctors", "slots")) {
+            mockMvc.perform(get("/api/v1/kiosk/" + path)).andExpect(status().isNotFound());
+        }
+        for (String path : List.of("registration", "self-register", "appointments", "queue/token", "lab-results")) {
+            mockMvc.perform(post("/api/v1/kiosk/" + path)).andExpect(status().isNotFound());
+        }
     }
 }
